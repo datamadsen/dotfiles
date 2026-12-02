@@ -16,6 +16,7 @@
     "custom/caffeine",
     // "bluetooth",
     "custom/network",
+    "custom/headphones",
     "custom/audio",
     // "custom/cpu",   // hidden for now; config block below is kept
     "custom/battery",
@@ -109,6 +110,15 @@
     "on-click-middle": "~/.config/waybar/audio.py --cycle-output",
     "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "tooltip": true
+  },
+  "custom/headphones": {
+    "exec": "~/.config/waybar/headphones.py",
+    "return-type": "json",
+    "interval": 30,
+    "signal": 9,
+    "format": "{}",
+    "on-click": "~/.config/waybar/headphones.py --connect",
     "tooltip": true
   },
   "privacy": {

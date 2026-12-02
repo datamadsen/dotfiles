@@ -36,6 +36,7 @@
 #custom-battery,
 #custom-network,
 #bluetooth,
+#custom-headphones,
 #custom-audio,
 #custom-notification,
 #custom-clock,
@@ -57,6 +58,17 @@
 #custom-notification.notification,
 #custom-notification.dnd-notification {
   color: @border;
+}
+
+@keyframes headphones-connecting {
+  to {
+    opacity: 0.25;
+  }
+}
+
+#custom-headphones.connecting {
+  color: @border;
+  animation: headphones-connecting 0.5s ease-in-out infinite alternate;
 }
 
 tooltip {
