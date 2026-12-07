@@ -28,13 +28,22 @@ else
     add "󰛊 Caffeine off"           "$WB/caffeine.sh on"
 fi
 
-# swaync-client blocks forever when swaync is not answering, so cap it and
-# only offer the toggle when it did.
-dnd=$(timeout 1 swaync-client -D 2>/dev/null)
+# Do not disturb belongs to whoever shows the notifications: Quickshell when
+# it runs, else swaync. swaync is only asked when it is already running:
+# asking starts it (D-Bus activation), and beside Quickshell it cannot start
+# and is left as a failed service.
+QS="quickshell ipc -p $HOME/dotfiles/quickshell-trial call notifications"
+if dnd=$(timeout 1 $QS dndState 2>/dev/null); then
+    toggle_dnd="$QS dnd"
+elif pgrep -x swaync >/dev/null; then
+    # swaync-client blocks forever when swaync is not answering, so cap it
+    dnd=$(timeout 1 swaync-client -D 2>/dev/null)
+    toggle_dnd="swaync-client -d"
+fi
 if [ "$dnd" = "true" ]; then
-    add "󰂛 Do not disturb on"      "swaync-client -d"
+    add "󰂛 Do not disturb on"      "$toggle_dnd"
 elif [ "$dnd" = "false" ]; then
-    add "󰂚 Do not disturb off"     "swaync-client -d"
+    add "󰂚 Do not disturb off"     "$toggle_dnd"
 fi
 
 if ! $has_touchpad; then

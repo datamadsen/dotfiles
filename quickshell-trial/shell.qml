@@ -41,6 +41,10 @@ ShellRoot {
             Notifs.dnd = !Notifs.dnd;
         }
 
+        function dndState(): string {
+            return Notifs.dnd ? "true" : "false";
+        }
+
         function clear(): void {
             Notifs.clear();
         }
@@ -140,6 +144,7 @@ ShellRoot {
                 width: parent.width * 0.45
                 height: bar.strip
                 title: bar.title
+                popup: layoutPanel
             }
 
             Island {
@@ -153,8 +158,12 @@ ShellRoot {
             // The bell takes the place of waybar's notification module, which
             // asks swaync: here the bar itself keeps the notifications.
             readonly property int bellAt: Waybar.rightModules.indexOf("custom/notification")
+            // The bell stands in for waybar's notification module, whose script
+            // must never run here: it wakes swaync, which cannot start beside
+            // Quickshell. (Left out by name too: sliced by bellAt alone, the
+            // lists held it for a moment while the config was loading.)
             readonly property var modulesBeforeBell: bellAt < 0 ? [] : Waybar.rightModules.slice(0, bellAt)
-            readonly property var modulesAfterBell: Waybar.rightModules.slice(bellAt + 1)
+            readonly property var modulesAfterBell: Waybar.rightModules.slice(bellAt + 1).filter(n => n !== "custom/notification")
 
             readonly property var panels: ({ "custom/clock": calendar, "custom/hostname": systemPanel, "custom/battery": batteryPopup, "tip": tip })
 
@@ -221,6 +230,11 @@ ShellRoot {
 
             SystemPanel {
                 id: systemPanel
+                bar: bar
+            }
+
+            LayoutPanel {
+                id: layoutPanel
                 bar: bar
             }
 

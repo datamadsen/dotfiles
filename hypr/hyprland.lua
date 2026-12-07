@@ -695,6 +695,25 @@ if not ok then
 end
 
 -- ================================
+-- ARRANGEMENTS
+-- ================================
+
+-- The layout chosen for each workspace in the bar (hover the window title),
+-- one "id layout [orientation]" per line, so that the choices survive a reload.
+pcall(function()
+  for line in io.lines((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/hypr-layouts") do
+    local id, layout, orientation = line:match("^(%d+)%s+(%a+)%s*(%a*)")
+    if id then
+      local rule = { workspace = id, layout = layout }
+      if orientation ~= "" then
+        rule.layout_opts = { orientation = orientation }
+      end
+      hl.workspace_rule(rule)
+    end
+  end
+end)
+
+-- ================================
 -- STYLE (farv)
 -- ================================
 
