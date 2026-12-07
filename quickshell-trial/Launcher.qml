@@ -1,0 +1,640 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+
+// App launcher that knows what is already running. Apps with an open window
+// show which workspace they are on and a live preview; Enter goes to that
+// window instead of starting a second copy (Shift+Enter starts one anyway).
+// Open windows without a launcher entry are listed too, "= 2*21" calculates,
+// and the apps you launch most float to the top.
+PanelWindow {
+    id: root
+
+    property bool open: false
+    property string query: ""
+    property int index: 0
+    property int winIndex: 0      // which window of the selected app is previewed
+    property var counts: ({})     // launches per app id, kept between sessions
+    property var pending: null    // what to do once the panel has gone
+
+    readonly property string terminal: "ghostty"
+    readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
+    readonly property var results: open ? build(query.trim().toLowerCase(), apps, Desk.windows, counts) : []
+    readonly property var current: results[index] ?? null
+    readonly property var currentWindow: current && current.wins.length ? current.wins[winIndex % current.wins.length] : null
+
+    // ---- matching windows to apps ------------------------------------
+
+    function windowClass(win) {
+        return (win.wayland?.appId ?? win.lastIpcObject.class ?? "").toLowerCase();
+    }
+
+    // Browser "--app=" web apps get a window class derived from the URL.
+    function webClass(entry) {
+        const cmd = entry.command ?? [];
+        const app = cmd.find(arg => arg.startsWith("--app="));
+        if (!app || !cmd.length)
+            return "";
+        const m = app.match(/^--app=[a-z]+:\/\/([^\/?#]+)/);
+        if (!m)
+            return "";
+        const prefix = /brave/.test(cmd[0]) ? "brave-" : "chrome-";
+        return (prefix + m[1] + "__").toLowerCase();
+    }
+
+    function windowsOf(entry, wins) {
+        if (entry.runInTerminal)
+            return [];
+        const web = webClass(entry);
+        const id = entry.id.toLowerCase();
+        const startup = (entry.startupClass ?? "").toLowerCase();
+        return wins.filter(win => {
+            const cls = windowClass(win);
+            if (cls === "")
+                return false;
+            return web ? cls.startsWith(web) : cls === id || (startup !== "" && cls === startup);
+        });
+    }
+
+    // ---- searching ----------------------------------------------------
+
+    // 0 = no match; higher is better. Prefix beats word start beats
+    // substring beats letters-in-order.
+    readonly property var actions: [
+        {
+            name: "Themes",
+            detail: "Theme and wallpaper gallery",
+            keywords: "theme wallpaper background colours colors farv appearance",
+            glyph: String.fromCodePoint(0xF03D8),
+            run: () => Desk.themePickerRequested()
+        }
+    ]
+
+    function match(q, text) {
+        const s = (text ?? "").toLowerCase();
+        if (s === "")
+            return 0;
+        const at = s.indexOf(q);
+        if (at === 0)
+            return 100;
+        if (at > 0)
+            return /[\s\-_.:]/.test(s[at - 1]) ? 80 : 60;
+        let j = 0;
+        for (let i = 0; i < s.length && j < q.length; i++) {
+            if (s[i] === q[j])
+                j++;
+        }
+        return j === q.length ? 25 : 0;
+    }
+
+    function calculate(text) {
+        const expr = text.replace(/^=/, "").trim();
+        if (!/^[\d\s+\-*\/().,%^]+$/.test(expr) || !/\d/.test(expr) || !/[+\-*\/%^]/.test(expr))
+            return null;
+        try {
+            const value = Function('"use strict"; return (' + expr.replace(/,/g, ".").replace(/\^/g, "**") + ')')();
+            return typeof value === "number" && isFinite(value) ? String(Math.round(value * 1e10) / 1e10) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function build(q, apps, wins, counts) {
+        const items = [];
+        const claimed = new Set();
+
+        for (const entry of apps) {
+            const mine = windowsOf(entry, wins);
+            mine.forEach(win => claimed.add(win));
+            let score = 1;
+            if (q !== "") {
+                score = Math.max(match(q, entry.name), 0.8 * match(q, entry.genericName), 0.6 * match(q, [].concat(entry.keywords ?? []).join(" ")), 0.5 * match(q, entry.id), ...mine.map(win => 0.7 * match(q, win.title)));
+                // letters-in-order only counts on the name itself
+                if (score < 25)
+                    continue;
+            }
+            const used = counts[entry.id] ?? 0;
+            items.push({
+                entry: entry,
+                name: entry.name,
+                detail: entry.genericName || entry.comment || "",
+                wins: mine,
+                // running apps first (most recently used window first), then most launched
+                rank: score + (mine.length ? 12 - Math.min(10, wins.indexOf(mine[0])) * 0.5 : 0) + Math.min(used, 10)
+            });
+        }
+
+        // open windows that no launcher entry accounts for
+        for (const win of wins) {
+            if (claimed.has(win))
+                continue;
+            const score = q === "" ? 1 : Math.max(match(q, win.title), 0.8 * match(q, windowClass(win)));
+            if (score === 0)
+                continue;
+            items.push({ entry: null, name: win.title, detail: windowClass(win), wins: [win], rank: score + 5 });
+        }
+
+        // things the shell itself can do
+        for (const action of actions) {
+            const score = q === "" ? 1 : Math.max(match(q, action.name), 0.6 * match(q, action.keywords));
+            if (score >= 25 || q === "")
+                items.push({ entry: null, name: action.name, detail: action.detail, wins: [], glyph: action.glyph, run: action.run, rank: score });
+        }
+
+        items.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
+
+        const answer = calculate(q);
+        if (answer !== null)
+            items.unshift({ entry: null, name: answer, detail: "copy the result", wins: [], calc: true });
+        return items.slice(0, 60);
+    }
+
+    // ---- acting ---------------------------------------------------------
+
+    function show() {
+        query = "";
+        input.text = "";
+        index = 0;
+        winIndex = 0;
+        pending = null;
+        Hyprland.refreshToplevels();
+        open = true;
+        input.forceActiveFocus();
+    }
+
+    function close() {
+        open = false;
+    }
+
+    // Hyprland hands focus back to the old window when this panel (which holds
+    // the keyboard) goes away, so switching and launching wait until it is gone.
+    function leaveThen(action) {
+        pending = action;
+        close();
+    }
+
+    function launch(entry) {
+        const next = Object.assign({}, counts);
+        next[entry.id] = (next[entry.id] ?? 0) + 1;
+        counts = next;
+        store.setText(JSON.stringify(next));
+        if (entry.runInTerminal)
+            Quickshell.execDetached([terminal, "-e"].concat(entry.command));
+        else
+            entry.execute();
+    }
+
+    function activate(item, fresh) {
+        if (!item)
+            return;
+        if (item.calc) {
+            Quickshell.execDetached(["wl-copy", item.name]);
+            close();
+        } else if (item.run) {
+            leaveThen(item.run);
+        } else if (item.wins.length && !(fresh && item.entry)) {
+            const win = item.wins[winIndex % item.wins.length];
+            leaveThen(() => Desk.focusWindow(win));
+        } else if (item.entry) {
+            leaveThen(() => launch(item.entry));
+        }
+    }
+
+    function move(delta) {
+        if (results.length === 0)
+            return;
+        index = Math.max(0, Math.min(results.length - 1, index + delta));
+        winIndex = 0;
+    }
+
+    onVisibleChanged: {
+        if (!visible && pending)
+            afterUnmap.restart();
+    }
+
+    screen: Desk.screen
+    visible: open || (backdrop.opacity > 0 && !pending)
+    color: "transparent"
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "quickshell:launcher"
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    IpcHandler {
+        target: "launcher"
+
+        function toggle(): void {
+            root.open ? root.close() : root.show();
+        }
+
+        function close(): void {
+            root.close();
+        }
+    }
+
+    FileView {
+        id: store
+        path: Quickshell.statePath("launcher.json")
+        printErrors: false
+        onLoaded: {
+            try {
+                root.counts = JSON.parse(text());
+            } catch (e) {}
+        }
+    }
+
+    Timer {
+        id: afterUnmap
+        interval: 30
+        onTriggered: {
+            const action = root.pending;
+            root.pending = null;
+            if (action)
+                action();
+        }
+    }
+
+    // Hyprland only reports window geometry when asked
+    Timer {
+        interval: 700
+        repeat: true
+        running: root.visible
+        onTriggered: Hyprland.refreshToplevels()
+    }
+
+    Rectangle {
+        id: backdrop
+
+        anchors.fill: parent
+        color: Qt.darker(Theme.base, 1.6)
+        opacity: root.open ? 0.55 : 0
+        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.close()
+        }
+    }
+
+    Rectangle {
+        id: box
+
+        anchors.centerIn: parent
+        width: 1040
+        height: 580
+        color: Theme.base
+        border.color: Theme.border
+        border.width: 1
+        opacity: root.open ? 1 : 0
+        scale: root.open ? 1 : 0.97
+        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+        MouseArea {
+            anchors.fill: parent   // clicks inside the box do not close it
+        }
+
+        // ---- search field ----
+        Text {
+            id: prompt
+            x: 22
+            anchors.verticalCenter: input.verticalCenter
+            text: String.fromCodePoint(0xF0349)
+            color: Theme.dim
+            font.family: Theme.font
+            font.pixelSize: 22
+        }
+
+        TextInput {
+            id: input
+
+            x: 58
+            y: 0
+            width: parent.width - 80
+            height: 62
+            verticalAlignment: TextInput.AlignVCenter
+            focus: true
+            clip: true
+            color: Theme.text
+            selectionColor: Theme.border
+            font.family: Theme.font
+            font.pixelSize: 20
+            onTextEdited: {
+                root.query = text;
+                root.index = 0;
+                root.winIndex = 0;
+            }
+
+            Keys.onPressed: event => {
+                const ctrl = event.modifiers & Qt.ControlModifier;
+                event.accepted = true;
+                if (event.key === Qt.Key_Escape)
+                    root.close();
+                else if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N)))
+                    root.move(1);
+                else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)))
+                    root.move(-1);
+                else if (event.key === Qt.Key_PageDown)
+                    root.move(8);
+                else if (event.key === Qt.Key_PageUp)
+                    root.move(-8);
+                else if (event.key === Qt.Key_Tab)
+                    root.winIndex += 1;
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    root.activate(root.current, event.modifiers & Qt.ShiftModifier);
+                else
+                    event.accepted = false;
+            }
+
+            Text {
+                visible: input.text === ""
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Search apps and windows"
+                color: Theme.dim
+                opacity: 0.6
+                font: input.font
+            }
+        }
+
+        Rectangle {
+            y: 62
+            width: parent.width
+            height: 1
+            color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
+        }
+
+        // ---- results ----
+        ListView {
+            id: list
+
+            x: 8
+            y: 71
+            width: 420
+            height: parent.height - 79
+            clip: true
+            model: root.results
+            currentIndex: root.index
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 110
+            highlightResizeDuration: 0
+            highlight: Rectangle {
+                color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.28)
+            }
+
+            delegate: Item {
+                id: row
+
+                required property var modelData
+                required property int index
+                readonly property bool current: index === root.index
+                // the workspaces this app has windows on
+                readonly property string places: {
+                    const ids = [];
+                    for (const win of modelData.wins) {
+                        const id = win.workspace?.id ?? -1;
+                        if (!ids.includes(id))
+                            ids.push(id);
+                    }
+                    return ids.map(id => Desk.workspaceIcon(id) || id).join("  ");
+                }
+
+                width: list.width
+                height: 46
+
+                AppIcon {
+                    id: icon
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 28
+                    item: row.modelData
+                }
+
+                Text {
+                    id: name
+                    x: 54
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width - 54 - 16 - where.width - 12)
+                    text: row.modelData.name
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize
+                }
+
+                Text {
+                    anchors.left: name.right
+                    anchors.leftMargin: 12
+                    anchors.right: where.left
+                    anchors.rightMargin: 12
+                    anchors.baseline: name.baseline
+                    text: row.modelData.detail
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.dim
+                    opacity: 0.8
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 3
+                }
+
+                // running: which workspace it is on
+                Text {
+                    id: where
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.places
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 1
+                }
+
+                Rectangle {
+                    visible: row.modelData.wins.length > 0
+                    width: 2
+                    height: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.text
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onPositionChanged: {
+                        if (root.index !== row.index) {
+                            root.index = row.index;
+                            root.winIndex = 0;
+                        }
+                    }
+                    onClicked: root.activate(row.modelData, false)
+                }
+            }
+        }
+
+        Text {
+            visible: root.open && root.results.length === 0
+            anchors.centerIn: list
+            text: "nothing matches"
+            color: Theme.dim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize - 2
+        }
+
+        Rectangle {
+            x: 436
+            y: 63
+            width: 1
+            height: parent.height - 64
+            color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
+        }
+
+        // ---- preview ----
+        Item {
+            id: pane
+
+            x: 437
+            y: 63
+            width: parent.width - 438
+            height: parent.height - 64
+
+            // running: the window itself, live
+            Item {
+                id: stage
+
+                visible: root.currentWindow !== null
+                x: 20
+                y: 20
+                width: parent.width - 40
+                height: parent.height - 120
+
+                readonly property real ratio: {
+                    const size = root.currentWindow?.lastIpcObject.size;
+                    return size && size[1] > 0 ? size[0] / size[1] : 1.6;
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.min(stage.width, stage.height * stage.ratio)
+                    height: width / stage.ratio
+                    color: Qt.darker(Theme.base, 1.3)
+                    border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
+                    border.width: 1
+
+                    ScreencopyView {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        captureSource: root.visible ? (root.currentWindow?.wayland ?? null) : null
+                        live: root.visible
+                        layer.enabled: hasContent
+                        layer.textureSize: sourceSize
+                        layer.mipmap: true
+                        layer.smooth: true
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.activate(root.current, false)
+                    }
+                }
+            }
+
+            // not running: what it is
+            Column {
+                visible: root.current !== null && root.currentWindow === null
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 110
+                spacing: 18
+
+                AppIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    size: 112
+                    item: root.current
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: root.current?.name ?? ""
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: 24
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(implicitWidth, pane.width - 80)
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    text: root.current?.calc ? "" : (root.current?.entry?.comment || root.current?.detail || "")
+                    textFormat: Text.PlainText
+                    color: Theme.dim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 2
+                }
+            }
+
+            // where it is and what the keys will do
+            Column {
+                x: 22
+                width: parent.width - 44
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 18
+                spacing: 8
+
+                Text {
+                    width: parent.width
+                    visible: root.currentWindow !== null
+                    text: {
+                        const win = root.currentWindow;
+                        if (!win)
+                            return "";
+                        const id = win.workspace?.id ?? -1;
+                        const count = root.current.wins.length;
+                        return Desk.workspaceIcon(id) + "  " + Desk.workspaceName(id) + "  ·  " + win.title
+                            + (count > 1 ? "   (" + (root.winIndex % count + 1) + " of " + count + ")" : "");
+                    }
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 1
+                }
+
+                Text {
+                    width: parent.width
+                    text: {
+                        const item = root.current;
+                        if (!item)
+                            return "";
+                        if (item.run)
+                            return "enter  open";
+                        if (item.calc)
+                            return "enter  copy";
+                        if (!item.wins.length)
+                            return "enter  launch";
+                        return "enter  go there"
+                            + (item.entry ? "     shift+enter  new window" : "")
+                            + (item.wins.length > 1 ? "     tab  next window" : "");
+                    }
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.dim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 3
+                }
+            }
+        }
+    }
+}

@@ -102,7 +102,8 @@ hl.config({
 
 hl.on("hyprland.start", function()
   -- swaync is started on demand via D-Bus activation (systemd user unit swaync.service)
-  hl.exec_cmd("hypridle & waybar & fcitx5")
+  -- The bar is the Quickshell one; waybar takes over if it fails to start or crashes
+  hl.exec_cmd("hypridle & (quickshell -p ~/dotfiles/quickshell-trial || waybar) & fcitx5")
   hl.exec_cmd("swaybg -i ~/.config/farv/current/backgrounds/current-background -m fill")
   hl.exec_cmd("farv background random")
   hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
@@ -260,6 +261,19 @@ local function scratch_visible()
   return ws ~= nil and (ws.name == "special:" .. SCRATCH or ws.name == SCRATCH)
 end
 
+-- QUICKSHELL TRIAL: the Alt-Tab switcher and workspace overview live in
+-- ~/dotfiles/quickshell-trial and are driven over IPC. Everything marked
+-- "trial" here does nothing unless that bar is running; to discard, delete the
+-- marked lines.
+local QS = "quickshell ipc -p ~/dotfiles/quickshell-trial call " -- trial
+
+local function overview_open() -- trial
+  for _, layer in ipairs(hl.get_layers()) do
+    if layer.namespace == "quickshell:overview" then return true end
+  end
+  return false
+end
+
 local function scratch_gesture(direction, want_visible)
   local travel = 0
   hl.gesture({
@@ -270,8 +284,12 @@ local function scratch_gesture(direction, want_visible)
       update = function(e) travel = travel + e.delta.y end,
       finish = function(e)
         if e.cancelled or math.abs(travel) < 60 then return end -- too short, ignore
-        if scratch_visible() ~= want_visible then
+        if direction == "down" and overview_open() then           -- trial: swipe down closes the overview
+          hl.exec_cmd(QS .. "overview close")                     -- trial
+        elseif scratch_visible() ~= want_visible then
           hl.dispatch(hl.dsp.workspace.toggle_special(SCRATCH))
+        elseif direction == "up" then                             -- trial: nothing to put away, so swipe up opens the overview
+          hl.exec_cmd(QS .. "overview open")                      -- trial
         end
       end,
     },
@@ -281,6 +299,30 @@ end
 scratch_gesture("down", true)
 scratch_gesture("up", false)
 hl.gesture({ fingers = 3, direction = "up", mods = "SUPER", scale = 1.5, action = "fullscreen" })
+
+-- QUICKSHELL TRIAL: Alt-Tab. Hyprland sees the keys and tells the switcher
+-- what to do; letting go of Alt picks the highlighted window.
+local switching = false
+local function switch(step)
+  return function()
+    switching = true
+    hl.exec_cmd(QS .. "switcher " .. step)
+  end
+end
+local function switch_end(how)
+  return function()
+    if not switching then return end
+    switching = false
+    hl.exec_cmd(QS .. "switcher " .. how)
+  end
+end
+hl.bind("ALT + Tab",         switch("next"))
+hl.bind("ALT + SHIFT + Tab", switch("prev"))
+-- transparent: without it, the Tab bind firing first shadows this release bind
+hl.bind("ALT + Alt_L",       switch_end("commit"), { release = true, transparent = true, ignore_mods = true })
+hl.bind("ALT + Escape",      switch_end("cancel"))
+-- the trial panels animate themselves
+hl.layer_rule({ name = "quickshell-trial", match = { namespace = "^quickshell:" }, no_anim = true })
 
 -- ================================
 -- WINDOW RULES
@@ -566,7 +608,10 @@ hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-t
 hl.bind("SUPER + period", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"))
 
 -- Launching
-hl.bind("SUPER + space", hl.dsp.exec_cmd('pkill wofi || wofi --show drun --style="$HOME/.config/farv/current/wofi-search.css"'))
+-- trial: the Quickshell launcher when that bar is running, wofi otherwise.
+-- To discard, drop the first line of the command (up to the ||).
+hl.bind("SUPER + space", hl.dsp.exec_cmd(QS .. "launcher toggle || " ..
+  'pkill wofi || wofi --show drun --style="$HOME/.config/farv/current/wofi-search.css"'))
 
 -- Clipboard history
 hl.bind("SUPER + v", hl.dsp.exec_cmd("~/.local/bin/clipboard-manager"))
@@ -585,8 +630,10 @@ hl.bind("SUPER + Print", hl.dsp.exec_cmd("grimblast save area - | satty -f - --c
 hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd("~/.local/bin/smiley-menu"))
 
 -- Power menu
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-menu.sh"), { locked = true })
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-menu.sh"))
+-- trial: the Quickshell bar's power panel when that bar is running, the wofi menu otherwise
+local power_menu = QS .. "power toggle || ~/.config/hypr/scripts/power-menu.sh"
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power_menu), { locked = true })
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd(power_menu))
 
 -- Lock (through logind, so hypridle starts hyprlock the same way as on lid close / idle)
 hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"))

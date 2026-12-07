@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Wofi power menu for Hyprland: quick toggles (with live state), status lines
 # that double as shortcuts, and the power actions last so a mis-click lands
-# on something harmless. Run with --list to print the entries without wofi.
+# on something harmless. Run with --list to print the entries without wofi,
+# or --tsv to print "section<TAB>label<TAB>command" (used by the Quickshell bar).
 
 WB=~/.config/waybar
 SC=~/.config/hypr/scripts
 
 labels=()
-declare -A actions
-add() { labels+=("$1"); actions["$1"]="$2"; }
+declare -A actions sections
+section=toggle
+add() { labels+=("$1"); actions["$1"]="$2"; sections["$1"]=$section; }
 
 # ---------------------------------------------------------------- hardware
 # The same script serves the laptop and the desktop: laptop-only entries are
@@ -26,9 +28,12 @@ else
     add "󰛊 Caffeine off"           "$WB/caffeine.sh on"
 fi
 
-if [ "$(swaync-client -D 2>/dev/null)" = "true" ]; then
+# swaync-client blocks forever when swaync is not answering, so cap it and
+# only offer the toggle when it did.
+dnd=$(timeout 1 swaync-client -D 2>/dev/null)
+if [ "$dnd" = "true" ]; then
     add "󰂛 Do not disturb on"      "swaync-client -d"
-else
+elif [ "$dnd" = "false" ]; then
     add "󰂚 Do not disturb off"     "swaync-client -d"
 fi
 
@@ -63,6 +68,7 @@ elif grep -q 'Powered: no' <<<"$bt"; then
     add "󰂲 Bluetooth off"          "bluetoothctl power on"
 fi
 
+section=status
 add "󰏘 Theme: $(farv current 2>/dev/null || echo '?')"   "setsid -f $WB/theme.py --pick"
 
 # ---------------------------------------------------------------- status
@@ -91,6 +97,7 @@ if [ "$status" = "Playing" ] || [ "$status" = "Paused" ]; then
 fi
 
 # ---------------------------------------------------------------- power
+section=power
 add "󰌾 Lock"                       "hyprlock"
 if logind_can CanSuspendThenHibernate; then
     add "⏾ Suspend"                    "systemctl suspend-then-hibernate"   # s2idle, hibernates after 2h on battery (see arch/hibernation)
@@ -106,6 +113,13 @@ add "󰍃 Logout"                     "hyprctl dispatch 'hl.dsp.exit()'"
 
 if [ "$1" = "--list" ]; then
     printf '%s\n' "${labels[@]}"
+    exit 0
+fi
+
+if [ "$1" = "--tsv" ]; then
+    for label in "${labels[@]}"; do
+        printf '%s\t%s\t%s\n' "${sections[$label]}" "$label" "${actions[$label]}"
+    done
     exit 0
 fi
 

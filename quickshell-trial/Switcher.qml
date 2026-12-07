@@ -1,0 +1,188 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+
+// Alt-Tab: live thumbnails of every window, most recently used first.
+// Hyprland binds drive it over IPC (see the trial block in hyprland.lua):
+// Alt+Tab steps forward, Alt+Shift+Tab back, releasing Alt switches.
+PanelWindow {
+    id: root
+
+    property bool open: false
+    property bool shown: false   // lags open slightly, so a quick tap switches without flashing the panel
+    property var list: []
+    property int index: 0
+
+    readonly property int gap: 16
+    readonly property int pad: 20
+    readonly property int labelHeight: 30
+    readonly property real maxWidth: (screen?.width ?? 1920) - 200
+    readonly property real aspectSum: list.reduce((sum, win) => sum + aspect(win), 0)
+    // shrink the cards when there are too many windows to fit at full size
+    readonly property real cardHeight: Math.max(60, Math.min(190, (maxWidth - 2 * pad - gap * (list.length - 1)) / Math.max(1, aspectSum)))
+
+    function aspect(win) {
+        const size = win.lastIpcObject.size;
+        return size && size[1] > 0 ? Math.max(0.6, Math.min(2.2, size[0] / size[1])) : 1.6;
+    }
+
+    function step(delta) {
+        if (!open) {
+            list = Desk.windows.slice();
+            if (list.length === 0)
+                return;
+            index = 0;
+            open = true;
+            Hyprland.refreshToplevels();
+            showDelay.restart();
+        }
+        index = (index + delta + list.length) % list.length;
+    }
+
+    function commit() {
+        if (!open)
+            return;
+        const win = list[index];
+        close();
+        if (win)
+            Desk.focusWindow(win);
+    }
+
+    function close() {
+        showDelay.stop();
+        open = false;
+        shown = false;
+    }
+
+    screen: Desk.screen
+    visible: shown || box.opacity > 0
+    color: "transparent"
+    implicitWidth: box.width
+    implicitHeight: box.height
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "quickshell:switcher"
+    // No keyboard focus: Hyprland hands focus back to the old window when a
+    // focused panel closes, which would undo the switch. The Hyprland binds
+    // do all the key handling instead.
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    IpcHandler {
+        target: "switcher"
+
+        function next(): void {
+            root.step(1);
+        }
+
+        function prev(): void {
+            root.step(-1);
+        }
+
+        function commit(): void {
+            root.commit();
+        }
+
+        function cancel(): void {
+            root.close();
+        }
+    }
+
+    Timer {
+        id: showDelay
+        interval: 90
+        onTriggered: root.shown = root.open
+    }
+
+    Rectangle {
+        id: box
+
+        width: cards.width + 2 * root.pad
+        height: cards.height + 2 * root.pad - 6
+        color: Theme.base
+        border.color: Theme.border
+        border.width: 1
+        opacity: root.shown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 90 } }
+
+        Row {
+            id: cards
+
+            x: root.pad
+            y: root.pad
+            spacing: root.gap
+
+            Repeater {
+                model: root.open || root.visible ? root.list : []
+
+                Column {
+                    id: card
+
+                    required property var modelData   // a HyprlandToplevel
+                    required property int index
+                    readonly property bool current: index === root.index
+
+                    Item {
+                        width: Math.round(root.cardHeight * root.aspect(card.modelData))
+                        height: Math.round(root.cardHeight)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Qt.darker(Theme.base, 1.3)
+                        }
+
+                        ScreencopyView {
+                            anchors.fill: parent
+                            captureSource: card.modelData.wayland
+                            live: root.visible
+                            layer.enabled: hasContent
+                            layer.textureSize: sourceSize
+                            layer.mipmap: true
+                            layer.smooth: true
+                        }
+
+                        // the windows not selected sit back a little
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Theme.base
+                            opacity: card.current ? 0 : 0.3
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            color: "transparent"
+                            border.color: Theme.border
+                            border.width: 2
+                            opacity: card.current ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.index = card.index;
+                                root.commit();
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        height: root.labelHeight
+                        verticalAlignment: Text.AlignBottom
+                        text: Desk.workspaceIcon(card.modelData.workspace?.id ?? -1) + "  " + card.modelData.title
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: card.current ? Theme.text : Theme.dim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize - 2
+                    }
+                }
+            }
+        }
+    }
+}

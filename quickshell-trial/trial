@@ -1,0 +1,21 @@
+#!/bin/sh
+# Swap between waybar and the Quickshell trial bar.
+#   ./trial on    stop waybar, start the trial bar
+#   ./trial off   stop the trial bar, start waybar again
+dir=$(dirname "$(readlink -f "$0")")
+
+case "$1" in
+  on)
+    pkill -x waybar
+    pkill -x quickshell
+    hyprctl dispatch "hl.dsp.exec_cmd(\"quickshell -p $dir\")" >/dev/null
+    ;;
+  off)
+    pkill -x quickshell
+    pgrep -x waybar >/dev/null || hyprctl dispatch 'hl.dsp.exec_cmd("waybar")' >/dev/null
+    ;;
+  *)
+    echo "usage: $0 on|off" >&2
+    exit 1
+    ;;
+esac
