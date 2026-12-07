@@ -372,6 +372,16 @@ hl.window_rule({
   opacity = "1 1",
 })
 
+-- Plex (the Brave --app window from arch/applications/Plex.desktop) lives on
+-- its own workspace. Workspace 6 is not persistent in waybar, so it only shows
+-- up there (with a Plex icon) while Plex is open.
+hl.window_rule({
+  name = "plex-workspace",
+  match = { class = "^brave-plex\\.tail974f0d\\.ts\\.net__.*" },
+  workspace = "6",
+  opacity = "1 1",
+})
+
 -- Small TUI info panels (battery info from the power menu, etc.)
 hl.window_rule({
   name = "windowrule-tui-info",
