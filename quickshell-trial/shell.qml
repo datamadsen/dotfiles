@@ -72,6 +72,8 @@ ShellRoot {
 
     Clipboard {}
 
+    Emoji {}
+
     Variants {
         model: Quickshell.screens
 

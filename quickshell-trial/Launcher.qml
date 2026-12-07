@@ -76,6 +76,13 @@ PanelWindow {
             keywords: "clipboard history copy paste cliphist",
             glyph: String.fromCodePoint(0xF014C),
             run: () => Desk.clipboardRequested()
+        },
+        {
+            name: "Emoji",
+            detail: "Emoji picker",
+            keywords: "emoji smiley emoticon symbols",
+            glyph: String.fromCodePoint(0xF01F5),
+            run: () => Desk.emojiRequested()
         }
     ]
 

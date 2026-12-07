@@ -73,6 +73,18 @@ Item {
         onTriggered: proc.running = true
     }
 
+    // a module that says it is connecting (the headphones) is asked again
+    // soon, so the bar notices when it is done; waybar gets a signal for that
+    Timer {
+        interval: 2000
+        repeat: true
+        running: root.classes.includes("connecting")
+        onTriggered: {
+            if (!proc.running)
+                proc.running = true;
+        }
+    }
+
     Text {
         id: text
         anchors.centerIn: parent

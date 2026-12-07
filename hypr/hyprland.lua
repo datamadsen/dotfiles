@@ -324,7 +324,7 @@ hl.bind("ALT + Escape",      switch_end("cancel"))
 -- the trial panels animate themselves
 hl.layer_rule({ name = "quickshell-trial", match = { namespace = "^quickshell:" }, no_anim = true })
 -- trial: what is behind the launcher and the theme gallery goes out of focus
-hl.layer_rule({ name = "quickshell-trial-blur", match = { namespace = "^quickshell:(launcher|themes|clipboard)$" }, blur = true })
+hl.layer_rule({ name = "quickshell-trial-blur", match = { namespace = "^quickshell:(launcher|themes|clipboard|emoji)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES
@@ -629,7 +629,7 @@ hl.bind("Print", hl.dsp.exec_cmd("grimblast save area - | satty -f -"))
 hl.bind("SUPER + Print", hl.dsp.exec_cmd("grimblast save area - | satty -f - --copy-command /home/tmadsen/.local/bin/screenshot-base64-html"))
 
 -- Smiley menu
-hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd("~/.local/bin/smiley-menu"))
+hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle || ~/.local/bin/smiley-menu"))
 
 -- Power menu
 -- trial: the Quickshell bar's power panel when that bar is running, the wofi menu otherwise
