@@ -1,6 +1,7 @@
 import QtQuick
 
 // A thin draggable level: icon, track, percentage. Scroll works too.
+// The handle is a small bar, or a round knob in a round style.
 Item {
     id: root
 
@@ -42,7 +43,8 @@ Item {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
-            height: 4
+            height: Style.track
+            radius: Style.pill(height)
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.2)
         }
 
@@ -50,7 +52,8 @@ Item {
             id: fill
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width * Math.max(0, Math.min(1, root.value))
-            height: 4
+            height: Style.track
+            radius: Style.pill(height)
             color: root.dimmed ? Theme.dim : Theme.text
             Behavior on width { enabled: !area.pressed; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
@@ -58,8 +61,10 @@ Item {
         Rectangle {
             x: fill.width - width / 2
             anchors.verticalCenter: parent.verticalCenter
-            width: area.pressed || area.containsMouse ? 4 : 2
-            height: area.pressed || area.containsMouse ? 16 : 10
+            readonly property bool held: area.pressed || area.containsMouse
+            width: Style.soft ? height : held ? 4 : 2
+            height: Style.soft ? (held ? 18 : 14) : held ? 16 : 10
+            radius: Style.pill(height)
             color: Theme.text
             Behavior on height { NumberAnimation { duration: 100 } }
         }

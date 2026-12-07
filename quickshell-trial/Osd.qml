@@ -108,8 +108,9 @@ PanelWindow {
         anchors.centerIn: parent
         width: 300
         height: 52
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.pill(height)
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: root.shown ? 100 : 260; easing.type: Easing.OutCubic } }
@@ -142,7 +143,8 @@ PanelWindow {
             anchors.right: amount.left
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
-            height: 4
+            height: Style.track
+            radius: Style.pill(height)
             visible: root.kind !== "mic"
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
@@ -150,6 +152,7 @@ PanelWindow {
                 id: fill
                 width: parent.width * Math.max(0, Math.min(1, root.level))
                 height: parent.height
+                radius: parent.radius
                 color: root.off ? Theme.dim : Theme.text
                 Behavior on width { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
             }
@@ -158,6 +161,7 @@ PanelWindow {
                 visible: peak.enabled
                 width: fill.width * Math.max(0, Math.min(1, peak.peak))
                 height: parent.height
+                radius: parent.radius
                 color: Theme.border
                 Behavior on width { NumberAnimation { duration: 70 } }
             }

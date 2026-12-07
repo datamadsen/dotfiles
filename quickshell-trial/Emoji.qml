@@ -183,8 +183,9 @@ PanelWindow {
         anchors.centerIn: parent
         width: 16 + root.columns * 60
         height: 62 + 9 + 6 * 60 + 9 + 84
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radiusLarge
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : 0.97
@@ -293,6 +294,7 @@ PanelWindow {
             boundsBehavior: Flickable.StopAtBounds
             highlightMoveDuration: 90
             highlight: Rectangle {
+                radius: Style.radiusMid
                 color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.32)
                 border.color: Theme.border
                 border.width: 1

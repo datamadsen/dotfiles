@@ -20,8 +20,8 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell:toasts"
-    implicitWidth: 400 + room + 8
-    implicitHeight: Math.max(1, stack.height + room + 4)
+    implicitWidth: 400 + room + Style.edge
+    implicitHeight: Math.max(1, stack.height + room + Style.lift)
     color: "transparent"
     visible: Notifs.toasts.length > 0 && !Notifs.listOpen
     mask: Region { item: stack }
@@ -30,7 +30,7 @@ PanelWindow {
         id: stack
 
         x: root.room
-        y: 4
+        y: Style.lift
         width: 400
         spacing: 10
 

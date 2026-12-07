@@ -3,8 +3,9 @@ import Quickshell
 import Quickshell.Hyprland
 
 // Native Hyprland workspaces (no script), using the icons and persistent
-// workspaces from the waybar config. The underline slides between workspaces,
-// and hovering an icon opens a live peek at that workspace.
+// workspaces from the waybar config. A marker slides between workspaces (a
+// line under the active one, or a pill behind it in a round style), and
+// hovering an icon opens a live peek at that workspace.
 Item {
     id: root
 
@@ -62,10 +63,12 @@ Item {
 
                 Rectangle {
                     visible: button.ws?.urgent ?? false
+                    anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 5
-                    width: parent.width
-                    height: 2
+                    anchors.bottomMargin: Style.soft ? 2 : 5
+                    width: Style.soft ? 4 : parent.width
+                    height: Style.soft ? 4 : 2
+                    radius: Style.pill(height)
                     color: Theme.border
                 }
 
@@ -86,12 +89,13 @@ Item {
 
     Rectangle {
         visible: root.activeItem !== null
+        z: -1
         x: root.activeItem?.x ?? 0
         width: root.activeItem?.width ?? 0
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 5
-        height: 2
-        color: Theme.text
+        y: Style.soft ? (parent.height - height) / 2 : parent.height - 5 - height
+        height: Style.soft ? 24 : 2
+        radius: Style.pill(height)
+        color: Style.soft ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.16) : Theme.text
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }

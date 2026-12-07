@@ -101,23 +101,52 @@ ShellRoot {
                 left: true
                 right: true
             }
-            implicitHeight: 36
-            color: Theme.base
+            // A strip along the top, or (in a style with a floating bar) three
+            // islands with the wallpaper showing around them.
+            readonly property int inset: Style.inset                    // room above and beside a floating bar
+            readonly property int strip: Style.floatingBar ? 34 : 36    // the height of the bar itself
+            implicitHeight: strip + inset
+            color: Style.floatingBar ? "transparent" : Theme.base
+
+            Island {
+                x: bar.inset
+                y: bar.inset
+                width: switcher.width + 22
+                height: bar.strip
+            }
 
             Workspaces {
                 id: switcher
-                anchors.left: parent.left
-                anchors.leftMargin: 7
-                height: parent.height
+                x: Style.floatingBar ? bar.inset + 11 : 7
+                y: bar.inset
+                height: bar.strip
                 screen: bar.screen
                 peek: peekPopup
             }
 
+            Island {
+                visible: Style.floatingBar && bar.title !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: bar.inset
+                width: center.textWidth + 44
+                height: bar.strip
+            }
+
             Center {
-                anchors.centerIn: parent
+                id: center
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: bar.inset
                 width: parent.width * 0.45
-                height: parent.height
+                height: bar.strip
                 title: bar.title
+            }
+
+            Island {
+                anchors.right: parent.right
+                anchors.rightMargin: bar.inset
+                y: bar.inset
+                width: modules.width + 30
+                height: bar.strip
             }
 
             // The bell takes the place of waybar's notification module, which
@@ -129,9 +158,11 @@ ShellRoot {
             readonly property var panels: ({ "custom/clock": calendar, "custom/hostname": systemPanel, "custom/battery": batteryPopup, "tip": tip })
 
             Row {
+                id: modules
                 anchors.right: parent.right
-                anchors.rightMargin: 13
-                height: parent.height
+                anchors.rightMargin: Style.floatingBar ? bar.inset + 15 : 13
+                y: bar.inset
+                height: bar.strip
                 spacing: 13
 
                 Repeater {

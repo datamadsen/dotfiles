@@ -38,7 +38,7 @@ PopupWindow {
     readonly property int room: shadow.reach
     anchor.rect.y: bar.height
     implicitWidth: box.implicitWidth + 2 * room
-    implicitHeight: box.implicitHeight + 4 + room
+    implicitHeight: box.implicitHeight + Style.lift + room
     mask: Region { item: box }
     color: "transparent"
     visible: body !== "" && (shown || box.opacity > 0)
@@ -52,11 +52,12 @@ PopupWindow {
     Rectangle {
         id: box
         x: root.room
-        y: 4
+        y: Style.lift
         implicitWidth: label.implicitWidth + 24
         implicitHeight: label.implicitHeight + 20
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radiusMid
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }

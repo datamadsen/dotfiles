@@ -105,8 +105,9 @@ PanelWindow {
         y: root.room
         width: cards.width + 2 * root.pad
         height: cards.height + 2 * root.pad - 6
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radiusLarge
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 90 } }
@@ -140,34 +141,41 @@ PanelWindow {
                         // the selected window comes forward
                         Shadow {
                             depth: card.current ? 1.6 : 0.5
+                            radius: Style.radiusSmall
                         }
 
-                        Rectangle {
+                        Clip {
                             anchors.fill: parent
-                            color: Qt.darker(Theme.base, 1.3)
-                        }
+                            radius: Style.radiusSmall
 
-                        ScreencopyView {
-                            anchors.fill: parent
-                            captureSource: card.modelData.wayland
-                            live: root.visible
-                            layer.enabled: hasContent
-                            layer.textureSize: sourceSize
-                            layer.mipmap: true
-                            layer.smooth: true
-                        }
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Qt.darker(Theme.base, 1.3)
+                            }
 
-                        // the windows not selected sit back a little
-                        Rectangle {
-                            anchors.fill: parent
-                            color: Theme.raised
-                            opacity: card.current ? 0 : 0.3
-                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                            ScreencopyView {
+                                anchors.fill: parent
+                                captureSource: card.modelData.wayland
+                                live: root.visible
+                                layer.enabled: hasContent
+                                layer.textureSize: sourceSize
+                                layer.mipmap: true
+                                layer.smooth: true
+                            }
+
+                            // the windows not selected sit back a little
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Theme.raised
+                                opacity: card.current ? 0 : 0.3
+                                Behavior on opacity { NumberAnimation { duration: 100 } }
+                            }
                         }
 
                         Rectangle {
                             anchors.fill: parent
                             anchors.margins: -4
+                            radius: Style.soft ? Style.radiusSmall + 4 : 0
                             color: "transparent"
                             border.color: Theme.border
                             border.width: 2

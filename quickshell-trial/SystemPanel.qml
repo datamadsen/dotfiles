@@ -225,6 +225,7 @@ BarPopup {
 
                     width: (tiles.width - 16) / 3
                     height: 62
+                    radius: Style.radiusMid
                     color: on ? Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, tileArea.containsMouse ? 0.75 : 0.6)
                               : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, tileArea.containsMouse ? 0.14 : 0.07)
                     Behavior on color { ColorAnimation { duration: 140 } }
@@ -331,6 +332,7 @@ BarPopup {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 6
                     height: 6
+                    radius: Style.pill(height)
                     color: concern.modelData.warn ? Theme.border : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25)
                 }
 
@@ -402,12 +404,14 @@ BarPopup {
 
                     Rectangle {
                         width: parent.width
-                        height: 4
+                        height: Style.track
+                        radius: Style.pill(height)
                         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
                         Rectangle {
                             width: parent.width * Math.min(1, meter.part)
                             height: parent.height
+                            radius: parent.radius
                             color: meter.modelData.warn ? Theme.border : Theme.text
                             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                         }
@@ -442,6 +446,7 @@ BarPopup {
 
                 width: parent.width
                 height: 30
+                radius: Style.radiusSmall
                 color: lineArea.containsMouse ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
 
                 Text {
@@ -532,6 +537,7 @@ BarPopup {
 
                 width: (powerRow.width - 6 * (root.powers.length - 1)) / Math.max(1, root.powers.length)
                 height: 58
+                radius: Style.radiusMid
                 color: waiting ? Theme.border : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, buttonArea.containsMouse ? 0.14 : 0.07)
                 Behavior on color { ColorAnimation { duration: 140 } }
 

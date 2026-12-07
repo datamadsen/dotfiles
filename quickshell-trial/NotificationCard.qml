@@ -18,7 +18,8 @@ Rectangle {
     signal dismissed()
 
     implicitHeight: content.height + 24
-    color: flat ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, hover.hovered ? 0.1 : 0.05) : Theme.raised
+    radius: flat ? Style.radiusMid : Style.radius
+    color: flat ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, hover.hovered ? 0.1 : 0.05) : Style.surface
     border.color: critical ? Theme.border : flat ? "transparent" : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
     border.width: 1
     Behavior on color { ColorAnimation { duration: 120 } }
@@ -38,13 +39,14 @@ Rectangle {
         }
     }
 
-    Item {
+    Clip {
         id: picture
 
         x: 12
         y: 12
         width: 36
         height: 36
+        radius: Style.radiusSmall
 
         Image {
             id: image

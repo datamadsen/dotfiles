@@ -84,7 +84,13 @@ PanelWindow {
             glyph: String.fromCodePoint(0xF01F5),
             run: () => Desk.emojiRequested()
         }
-    ]
+    ].concat(Style.available.map(style => ({
+        name: "Style: " + style,
+        detail: style === Style.name ? "The look in use now" : "Switch the look of windows and panels",
+        keywords: "style look shape mode rounded corners sharp soft " + style,
+        glyph: String.fromCodePoint(0xF0831),
+        run: () => Style.use(style)
+    })))
 
     function match(q, text) {
         const s = (text ?? "").toLowerCase();
@@ -174,6 +180,7 @@ PanelWindow {
         winIndex = 0;
         pending = null;
         Hyprland.refreshToplevels();
+        Style.refresh();
         open = true;
         input.forceActiveFocus();
     }
@@ -304,8 +311,9 @@ PanelWindow {
         anchors.centerIn: parent
         width: 1040
         height: 580
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radiusLarge
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : 0.97
@@ -404,6 +412,7 @@ PanelWindow {
             highlightMoveDuration: 110
             highlightResizeDuration: 0
             highlight: Rectangle {
+                radius: Style.radiusSmall
                 color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.28)
             }
 
@@ -543,6 +552,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: Math.min(stage.width, stage.height * stage.ratio)
                     height: width / stage.ratio
+                    radius: Style.radiusMid
                     color: Qt.darker(Theme.base, 1.3)
                     border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
                     border.width: 1
@@ -552,15 +562,20 @@ PanelWindow {
                         depth: 1.5
                     }
 
-                    ScreencopyView {
+                    Clip {
                         anchors.fill: parent
                         anchors.margins: 1
-                        captureSource: root.visible ? (root.currentWindow?.wayland ?? null) : null
-                        live: root.visible
-                        layer.enabled: hasContent
-                        layer.textureSize: sourceSize
-                        layer.mipmap: true
-                        layer.smooth: true
+                        radius: Math.max(0, Style.radiusMid - 1)
+
+                        ScreencopyView {
+                            anchors.fill: parent
+                            captureSource: root.visible ? (root.currentWindow?.wayland ?? null) : null
+                            live: root.visible
+                            layer.enabled: hasContent
+                            layer.textureSize: sourceSize
+                            layer.mipmap: true
+                            layer.smooth: true
+                        }
                     }
 
                     MouseArea {

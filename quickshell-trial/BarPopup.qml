@@ -74,11 +74,11 @@ PopupWindow {
     readonly property int room: shadow.reach
     anchor.window: bar
     // under its module, or at the bar's right end when opened without one
-    anchor.rect.x: (target ? Math.min(bar.width - box.width - 8, Math.max(8, target.mapToItem(null, target.width / 2, 0).x - box.width / 2)) : bar.width - box.width - 8) - room
+    anchor.rect.x: (target ? Math.min(bar.width - box.width - Style.edge, Math.max(Style.edge, target.mapToItem(null, target.width / 2, 0).x - box.width / 2)) : bar.width - box.width - Style.edge) - room
     anchor.rect.y: bar.height
     anchor.adjustment: PopupAdjustment.None
     implicitWidth: box.width + 2 * room
-    implicitHeight: box.height + 4 + room
+    implicitHeight: box.height + Style.lift + room
     mask: Region { item: box }
     color: "transparent"
     visible: shown || box.opacity > 0
@@ -109,11 +109,12 @@ PopupWindow {
         id: box
 
         x: root.room
-        y: 4
+        y: Style.lift
         width: root.panelWidth
         height: holder.height + 2 * root.pad
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radius
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }

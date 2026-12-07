@@ -200,6 +200,7 @@ PanelWindow {
                 Shadow {
                     anchors.fill: mini
                     depth: cell.current ? 3 : 1.4
+                    radius: mini.radius
                 }
 
                 Miniature {
@@ -207,6 +208,7 @@ PanelWindow {
 
                     wsId: cell.modelData
                     screen: root.screen
+                    radius: Style.radiusMid
                     width: root.cellWidth
                     height: root.cellHeight
                     live: root.visible
@@ -217,6 +219,7 @@ PanelWindow {
                 Rectangle {
                     anchors.fill: mini
                     anchors.margins: -4
+                    radius: Style.soft ? mini.radius + 4 : 0
                     color: "transparent"
                     border.color: cell.current ? Theme.border : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
                     border.width: cell.current ? 2 : 1

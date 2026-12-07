@@ -27,6 +27,8 @@ Singleton {
     // the real file behind the wallpaper link, so images reload when it changes
     property string wallpaper: ""
     property string palette: ""
+    // the tokens of farv's current style, read by Style
+    property string stylePath: ""
 
     readonly property string font: "CaskaydiaMono Nerd Font Propo"
     readonly property int fontSize: 16
@@ -48,16 +50,18 @@ Singleton {
     Process {
         running: true
         command: ["setsid", "sh", "-c", "trap 'trap - TERM; kill 0' TERM; "
-            + "d=$HOME/.config/farv/current; while :; do printf '%s\\t%s\\n' \"$(readlink -f $d/waybar.css)\" \"$(readlink -f $d/backgrounds/current-background)\"; sleep 2; done & wait"]
+            + "d=$HOME/.config/farv/current; while :; do printf '%s\\t%s\\t%s\\n' \"$(readlink -f $d/waybar.css)\" \"$(readlink -f $d/backgrounds/current-background)\" \"$(readlink -f $d-style/style.conf 2>/dev/null)\"; sleep 2; done & wait"]
         stdout: SplitParser {
             onRead: line => {
                 const parts = line.split("\t");
-                if (parts.length !== 2)
+                if (parts.length !== 3)
                     return;
                 if (parts[0] !== root.palette)
                     root.palette = parts[0];
                 if (parts[1] !== root.wallpaper)
                     root.wallpaper = parts[1];
+                if (parts[2] !== root.stylePath)
+                    root.stylePath = parts[2];
             }
         }
     }

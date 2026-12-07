@@ -65,8 +65,8 @@ Item {
 
         width: 72
         height: 72
+        radius: Style.radiusMid
         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.1)
-        clip: true
 
         Text {
             anchors.centerIn: parent
@@ -77,14 +77,19 @@ Item {
             font.pixelSize: 30
         }
 
-        Image {
-            id: art
+        Clip {
             anchors.fill: parent
-            source: root.player?.trackArtUrl ?? ""
-            sourceSize.width: 144
-            sourceSize.height: 144
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
+            radius: cover.radius
+
+            Image {
+                id: art
+                anchors.fill: parent
+                source: root.player?.trackArtUrl ?? ""
+                sourceSize.width: 144
+                sourceSize.height: 144
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
         }
     }
 
@@ -188,12 +193,14 @@ Item {
         anchors.left: title.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 4
+        height: Style.track
+        radius: Style.pill(height)
         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
         Rectangle {
             width: parent.width * root.part
             height: parent.height
+            radius: parent.radius
             color: Theme.text
         }
 

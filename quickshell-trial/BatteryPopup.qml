@@ -175,12 +175,14 @@ BarPopup {
 
                 Rectangle {
                     width: parent.width
-                    height: 4
+                    height: Style.track
+                    radius: Style.pill(height)
                     color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
                     Rectangle {
                         width: parent.width * Math.min(1, meter.modelData.part)
                         height: parent.height
+                        radius: parent.radius
                         color: Theme.text
                         Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                     }
@@ -235,6 +237,7 @@ BarPopup {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: slot.modelData === null ? 1 : Math.max(2, Math.min(1, slot.modelData / (root.bat?.draw_max ?? 30)) * parent.height)
+                        radius: Style.soft ? Math.min(2, height / 2) : 0
                         color: Theme.text
                         opacity: slot.modelData === null ? 0.15 : 0.85
                     }

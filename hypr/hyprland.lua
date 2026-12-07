@@ -673,3 +673,46 @@ end)
 if not ok then
   print("farv theme override not applied: " .. tostring(err))
 end
+
+-- ================================
+-- STYLE (farv)
+-- ================================
+
+-- Beside the colour theme farv keeps a style: the shape of things (see
+-- "farv style"). Its tokens, key = value lines in style.conf, are laid over
+-- the look set above. Without a style, or without a token, nothing changes.
+local style = {}
+pcall(function()
+  for line in io.lines(os.getenv("HOME") .. "/.config/farv/current-style/style.conf") do
+    local key, value = line:gsub("#.*$", ""):match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+    if key then
+      style[key] = value
+    end
+  end
+end)
+
+local look = { general = {}, decoration = {} }
+look.general.gaps_in = tonumber(style.gaps_in)
+look.general.gaps_out = tonumber(style.gaps_out)
+look.general.border_size = tonumber(style.border)
+look.decoration.rounding = tonumber(style.rounding)
+if style.shadow == "1" then
+  -- wide and faint, so that windows seem to float a little above the wallpaper
+  look.decoration.shadow = { enabled = true, range = 24, render_power = 3, color = "rgba(00000055)" }
+end
+hl.config(look)
+
+-- Panels that are not fully solid show what is behind them, out of focus:
+-- the bar and what hangs under it, the notifications, the level indicator
+-- and the window switcher. Their shadows are fainter than ignore_alpha and
+-- stay clear.
+local solid = tonumber(style.opacity) or 1
+if solid < 1 then
+  hl.layer_rule({
+    name = "quickshell-glass",
+    match = { namespace = "^quickshell(:(toasts|osd|switcher))?$" },
+    blur = true,
+    blur_popups = true,
+    ignore_alpha = math.min(0.6, solid * 0.75),
+  })
+end

@@ -214,8 +214,9 @@ PanelWindow {
         anchors.centerIn: parent
         width: 1040
         height: 580
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radiusLarge
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : 0.97
@@ -321,6 +322,7 @@ PanelWindow {
             highlightMoveDuration: 110
             highlightResizeDuration: 0
             highlight: Rectangle {
+                radius: Style.radiusSmall
                 color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.28)
             }
 

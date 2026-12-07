@@ -202,6 +202,7 @@ Item {
                     anchors.bottomMargin: 5
                     width: 8
                     height: 8
+                    radius: Style.pill(height)
                     color: root.next?.colour || Theme.border
                 }
 
@@ -286,6 +287,7 @@ Item {
                         visible: on
                         width: 9
                         height: 9
+                        radius: Style.pill(height)
                         color: root.ink
                         scale: on ? 1 : 0.3
                         Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
@@ -322,18 +324,24 @@ Item {
             spacing: 14
 
             Rectangle {
+                id: lockCover
                 width: 52
                 height: 52
+                radius: Style.radiusSmall
                 color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.12)
-                clip: true
 
-                Image {
+                Clip {
                     anchors.fill: parent
-                    source: root.player?.trackArtUrl ?? ""
-                    sourceSize.width: 104
-                    sourceSize.height: 104
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
+                    radius: lockCover.radius
+
+                    Image {
+                        anchors.fill: parent
+                        source: root.player?.trackArtUrl ?? ""
+                        sourceSize.width: 104
+                        sourceSize.height: 104
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
                 }
             }
 

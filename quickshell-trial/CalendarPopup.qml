@@ -221,9 +221,9 @@ PopupWindow {
     // the bar's edge: a window that opens over the bar takes the pointer from
     // the clock for a moment, which closes the popup again.
     readonly property int room: shadow.reach
-    readonly property int roomAbove: 4
+    readonly property int roomAbove: Style.lift
     anchor.window: bar
-    anchor.rect.x: (target ? Math.min(bar.width - box.width - 8, Math.max(8, target.mapToItem(null, target.width / 2, 0).x - box.width / 2)) : 0) - room
+    anchor.rect.x: (target ? Math.min(bar.width - box.width - Style.edge, Math.max(Style.edge, target.mapToItem(null, target.width / 2, 0).x - box.width / 2)) : 0) - room
     anchor.rect.y: bar.height
     anchor.adjustment: PopupAdjustment.None
     implicitWidth: box.width + 2 * room
@@ -255,8 +255,9 @@ PopupWindow {
         y: root.roomAbove
         width: 8 * root.cell + 2 * root.pad
         height: content.height + 2 * root.pad
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radius
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -396,6 +397,7 @@ PopupWindow {
                                 visible: modelData.step !== 0 || root.offset !== 0 || root.selected !== null
                                 width: Math.max(28, navLabel.implicitWidth + 14)
                                 height: 28
+                                radius: Style.pill(height)
                                 color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, navArea.containsMouse ? 0.14 : 0.06)
                                 Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -488,16 +490,18 @@ PopupWindow {
                                     anchors.centerIn: parent
                                     width: 30
                                     height: 30
+                                    radius: Style.pill(height)
                                     color: day.isToday ? Theme.text : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, dayArea.containsMouse ? 0.12 : 0)
                                     border.color: Theme.text
                                     border.width: day.isSelected && !day.isToday ? 1 : 0
                                 }
 
-                                // a selected today: a ring around the filled square
+                                // a selected today: a ring around the filled marker
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: 36
                                     height: 36
+                                    radius: Style.pill(height)
                                     color: "transparent"
                                     border.color: Theme.text
                                     border.width: 1
@@ -513,8 +517,9 @@ PopupWindow {
                                         model: Math.min(3, root.busy[root.iso(day.modelData)] ?? 0)
 
                                         Rectangle {
-                                            width: 3
-                                            height: 3
+                                            width: Style.soft ? 4 : 3
+                                            height: width
+                                            radius: Style.pill(height)
                                             color: day.isToday ? Theme.base : Theme.text
                                             opacity: day.isToday ? 0.9 : day.inMonth ? 0.55 : 0.2
                                         }
@@ -619,6 +624,7 @@ PopupWindow {
                             x: 62
                             width: 3
                             height: parent.height
+                            radius: Style.pill(width)
                             color: entry.modelData.colour || Theme.border
                         }
 

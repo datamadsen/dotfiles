@@ -69,11 +69,13 @@ PopupWindow {
     // Room around the panel for its shadow (see CalendarPopup for why not above);
     // on the left only as far as the screen edge, where the popup's corner must stay.
     readonly property int room: shadow.reach
-    readonly property int roomLeft: Math.min(room, Math.max(0, switcher.x))
-    anchor.rect.x: switcher.x - roomLeft
+    // under the workspace icons, or in line with the island they sit on
+    readonly property int left: Style.floatingBar ? bar.inset : switcher.x
+    readonly property int roomLeft: Math.min(room, Math.max(0, left))
+    anchor.rect.x: left - roomLeft
     anchor.rect.y: bar.height
     implicitWidth: box.width + roomLeft + room
-    implicitHeight: box.height + 4 + room
+    implicitHeight: box.height + Style.lift + room
     mask: Region { item: box }
     color: "transparent"
     visible: shown || box.opacity > 0
@@ -102,11 +104,12 @@ PopupWindow {
         id: box
 
         x: root.roomLeft
-        y: 4
+        y: Style.lift
         width: root.miniWidth + 2 * root.pad
         height: root.pad + root.miniHeight + caption.height
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radius
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -124,8 +127,10 @@ PopupWindow {
             depth: 2
         }
 
-        // ties the popup to the icon being peeked
+        // ties the popup to the icon being peeked (a square popup only: the
+        // line would cut across a round corner)
         Rectangle {
+            visible: !Style.soft
             x: Math.min(root.mark?.x ?? 0, box.width - width)
             width: root.mark?.width ?? 0
             height: 2
@@ -133,12 +138,12 @@ PopupWindow {
             Behavior on x { enabled: root.shown; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
         }
 
-        Item {
+        Clip {
             x: root.pad
             y: root.pad
             width: root.miniWidth
             height: root.miniHeight
-            clip: true
+            radius: Style.radiusMid
 
             // all workspaces side by side; the popup is a window onto one of them
             Row {
@@ -178,6 +183,7 @@ PopupWindow {
             y: root.pad - 1
             width: root.miniWidth + 2
             height: root.miniHeight + 2
+            radius: Style.soft ? Style.radiusMid + 1 : 0
             color: "transparent"
             border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
             border.width: 1

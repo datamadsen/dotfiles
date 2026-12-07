@@ -29,6 +29,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: !image.visible
+        radius: Style.soft ? Math.min(Style.radiusMid, width / 4) : 0
         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
         Text {

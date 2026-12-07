@@ -51,6 +51,7 @@ PanelWindow {
         startOnCurrent = true;
         pointerSeen = false;
         loader.running = true;
+        Style.refresh();
         open = true;
         input.forceActiveFocus();
     }
@@ -169,8 +170,9 @@ PanelWindow {
         anchors.centerIn: parent
         width: root.cols * root.cardWidth + (root.cols - 1) * root.gap + 2 * root.pad
         height: 62 + root.pad + grid.height + 20 + strip.height + root.pad
-        color: Theme.raised
-        border.color: Theme.border
+        radius: Style.radiusLarge
+        color: Style.surface
+        border.color: Style.outline
         border.width: 1
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : 0.97
@@ -200,7 +202,7 @@ PanelWindow {
             id: input
 
             x: root.pad + 38
-            width: parent.width - 2 * root.pad - 38
+            width: parent.width - 2 * root.pad - 38 - (styles.visible ? styles.width + 16 : 0)
             height: 62
             verticalAlignment: TextInput.AlignVCenter
             focus: true
@@ -219,6 +221,8 @@ PanelWindow {
                 event.accepted = true;
                 if (event.key === Qt.Key_Escape)
                     root.close();
+                else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S)
+                    Style.next();
                 else if (event.key === Qt.Key_Right)
                     root.move(1, 0);
                 else if (event.key === Qt.Key_Left)
@@ -241,6 +245,63 @@ PanelWindow {
                 color: Theme.dim
                 opacity: 0.6
                 font: input.font
+            }
+        }
+
+        // ---- the shape of things: farv's styles, beside its themes ----
+        Row {
+            id: styles
+
+            visible: Style.available.length > 1
+            anchors.right: parent.right
+            anchors.rightMargin: root.pad
+            anchors.verticalCenter: input.verticalCenter
+            spacing: 6
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                rightPadding: 8
+                text: "style  ctrl+s"
+                color: Theme.dim
+                opacity: 0.7
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 5
+            }
+
+            Repeater {
+                model: Style.available
+
+                Rectangle {
+                    id: chip
+
+                    required property string modelData
+                    readonly property bool on: modelData === Style.name
+
+                    width: chipLabel.implicitWidth + 24
+                    height: 28
+                    radius: Style.pill(height)
+                    color: on ? Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
+                              : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, chipArea.containsMouse ? 0.14 : 0.07)
+                    Behavior on color { ColorAnimation { duration: 140 } }
+
+                    Text {
+                        id: chipLabel
+                        anchors.centerIn: parent
+                        text: chip.modelData
+                        color: Theme.text
+                        opacity: chip.on ? 1 : 0.7
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize - 3
+                    }
+
+                    MouseArea {
+                        id: chipArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Style.use(chip.modelData)
+                    }
+                }
             }
         }
 
@@ -306,6 +367,7 @@ PanelWindow {
                     Shadow {
                         anchors.fill: desk
                         depth: card.selected ? 1.4 : 0.5
+                        radius: Style.radiusMid
                     }
 
                     // a small desktop in the theme's own colours
@@ -314,59 +376,69 @@ PanelWindow {
 
                         width: parent.width
                         height: root.cardHeight
+                        radius: Style.radiusMid
                         color: card.colors.surface ?? card.colors.base ?? Theme.base
-                        clip: true
 
-                        Image {
+                        Clip {
                             anchors.fill: parent
-                            source: card.wallpaper ? "file://" + card.wallpaper : ""
-                            sourceSize.width: 352
-                            sourceSize.height: 220
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                        }
+                            radius: desk.radius
 
-                        Rectangle {   // bar
-                            width: parent.width
-                            height: 9
-                            color: card.colors.base ?? Theme.base
+                            Image {
+                                anchors.fill: parent
+                                source: card.wallpaper ? "file://" + card.wallpaper : ""
+                                sourceSize.width: 352
+                                sourceSize.height: 220
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
 
-                            Row {
-                                x: 5
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 3
+                            Rectangle {   // bar: a strip, or the first island of a floating one
+                                x: Style.floatingBar ? 5 : 0
+                                y: Style.floatingBar ? 4 : 0
+                                width: Style.floatingBar ? marks.width + 10 : parent.width
+                                height: 9
+                                radius: Style.floatingBar ? height / 2 : 0
+                                color: card.colors.base ?? Theme.base
 
-                                Repeater {
-                                    model: 4
+                                Row {
+                                    id: marks
+                                    x: 5
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 3
 
-                                    Rectangle {
-                                        width: 5
-                                        height: 3
-                                        color: card.colors.text ?? Theme.text
-                                        opacity: index === 0 ? 1 : 0.45
+                                    Repeater {
+                                        model: 4
+
+                                        Rectangle {
+                                            width: 5
+                                            height: 3
+                                            color: card.colors.text ?? Theme.text
+                                            opacity: index === 0 ? 1 : 0.45
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        Rectangle {   // a window
-                            x: 20
-                            y: 26
-                            width: parent.width - 40
-                            height: parent.height - 42
-                            color: card.colors.base ?? Theme.base
-                            border.color: card.colors.border ?? Theme.border
-                            border.width: 1
+                            Rectangle {   // a window
+                                x: 20
+                                y: 26
+                                width: parent.width - 40
+                                height: parent.height - 42
+                                radius: Style.soft ? 5 : 0
+                                color: card.colors.base ?? Theme.base
+                                border.color: card.colors.border ?? Theme.border
+                                border.width: 1
 
-                            Column {
-                                x: 10
-                                y: 10
-                                spacing: 6
+                                Column {
+                                    x: 10
+                                    y: 10
+                                    spacing: 6
 
-                                Rectangle { width: 74; height: 4; color: card.colors.text ?? Theme.text }
-                                Rectangle { width: 104; height: 4; color: card.colors.muted ?? Theme.dim }
-                                Rectangle { width: 52; height: 4; color: card.colors.border ?? Theme.border }
-                                Rectangle { width: 88; height: 4; color: card.colors.text ?? Theme.text; opacity: 0.7 }
+                                    Rectangle { width: 74; height: 4; color: card.colors.text ?? Theme.text }
+                                    Rectangle { width: 104; height: 4; color: card.colors.muted ?? Theme.dim }
+                                    Rectangle { width: 52; height: 4; color: card.colors.border ?? Theme.border }
+                                    Rectangle { width: 88; height: 4; color: card.colors.text ?? Theme.text; opacity: 0.7 }
+                                }
                             }
                         }
                     }
@@ -374,6 +446,7 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: desk
                         anchors.margins: -4
+                        radius: Style.soft ? desk.radius + 4 : 0
                         color: "transparent"
                         border.color: Theme.text   // some themes have a border colour too pale to see
                         border.width: 2
@@ -483,20 +556,26 @@ PanelWindow {
                     width: 128
                     height: 84
 
-                    Image {
+                    Clip {
                         x: 2
                         y: 2
                         width: 124
                         height: 78
-                        source: "file://" + paper.modelData
-                        sourceSize.width: 248
-                        sourceSize.height: 156
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
+                        radius: Style.radiusSmall
+
+                        Image {
+                            anchors.fill: parent
+                            source: "file://" + paper.modelData
+                            sourceSize.width: 248
+                            sourceSize.height: 156
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
                     }
 
                     Rectangle {
                         anchors.fill: parent
+                        radius: Style.soft ? Style.radiusSmall + 2 : 0
                         color: "transparent"
                         border.color: Theme.text
                         border.width: 2
