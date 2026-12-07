@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Wofi power menu for Hyprland: quick toggles (with live state), status lines
-# that double as shortcuts, and the power actions last so a mis-click lands
-# on something harmless. Run with --list to print the entries without wofi,
-# or --tsv to print "section<TAB>label<TAB>command" (used by the Quickshell bar).
+# The entries of the Quickshell bar's system panel: quick toggles (with live
+# state), status lines that double as shortcuts, and the power actions last.
+# Prints "section<TAB>label<TAB>command" per entry; --list prints the labels.
 
-WB=~/.config/waybar
+WB=~/dotfiles/quickshell/modules
 SC=~/.config/hypr/scripts
 
 labels=()
@@ -28,18 +27,10 @@ else
     add "󰛊 Caffeine off"           "$WB/caffeine.sh on"
 fi
 
-# Do not disturb belongs to whoever shows the notifications: Quickshell when
-# it runs, else swaync. swaync is only asked when it is already running:
-# asking starts it (D-Bus activation), and beside Quickshell it cannot start
-# and is left as a failed service.
-QS="quickshell ipc -p $HOME/dotfiles/quickshell-trial call notifications"
-if dnd=$(timeout 1 $QS dndState 2>/dev/null); then
-    toggle_dnd="$QS dnd"
-elif pgrep -x swaync >/dev/null; then
-    # swaync-client blocks forever when swaync is not answering, so cap it
-    dnd=$(timeout 1 swaync-client -D 2>/dev/null)
-    toggle_dnd="swaync-client -d"
-fi
+# Do not disturb is Quickshell's: it shows the notifications.
+QS="quickshell ipc -p $HOME/dotfiles/quickshell call notifications"
+dnd=$(timeout 1 $QS dndState 2>/dev/null)
+toggle_dnd="$QS dnd"
 if [ "$dnd" = "true" ]; then
     add "󰂛 Do not disturb on"      "$toggle_dnd"
 elif [ "$dnd" = "false" ]; then
@@ -125,12 +116,6 @@ if [ "$1" = "--list" ]; then
     exit 0
 fi
 
-if [ "$1" = "--tsv" ]; then
-    for label in "${labels[@]}"; do
-        printf '%s\t%s\t%s\n' "${sections[$label]}" "$label" "${actions[$label]}"
-    done
-    exit 0
-fi
-
-chosen=$(printf '%s\n' "${labels[@]}" | wofi --dmenu --prompt "Power Menu" --style="$HOME/.config/farv/current/wofi-search.css")
-[ -n "$chosen" ] && [ -n "${actions[$chosen]}" ] && eval "${actions[$chosen]}"
+for label in "${labels[@]}"; do
+    printf '%s\t%s\t%s\n' "${sections[$label]}" "$label" "${actions[$label]}"
+done

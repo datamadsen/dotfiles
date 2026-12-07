@@ -58,6 +58,3 @@ hyprctl keyword "device[$TRACKPAD]:enabled" "$new_state"
 
 # Save the new state
 echo "$new_state" > "$STATE_FILE"
-
-# Refresh waybar to update the icon
-pkill -RTMIN+1 waybar

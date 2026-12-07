@@ -29,7 +29,6 @@ ggml-vulkan
 ghostty
 git
 github-cli
-grimblast-git
 gst-plugin-pipewire
 hypridle
 hyprland
@@ -54,7 +53,6 @@ linux
 linux-firmware
 llama-cpp
 loupe
-mako
 mandoc
 mpv
 nautilus
@@ -85,7 +83,6 @@ steam
 stress
 sushi
 swaybg
-swaync
 sysbench
 system-config-printer
 tailscale
@@ -95,13 +92,11 @@ ttf-cascadia-mono-nerd
 tuxedo-control-center-bin
 unimatrix-git
 unzip
-waybar
 wget
 wiremix
 wireplumber
 wl-clipboard
 wl-clip-persist
-wofi
 wtype
 xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland

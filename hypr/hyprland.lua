@@ -58,7 +58,7 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
 hl.env("OZONE_PLATFORM", "wayland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 
--- Make .desktop files available for wofi
+-- Make .desktop files available to the launcher
 hl.env("XDG_DATA_DIRS", "/usr/share:/usr/local/share:" .. os.getenv("HOME") .. "/.local/share")
 
 -- Use XCompose file
@@ -101,9 +101,8 @@ hl.config({
 -- ================================
 
 hl.on("hyprland.start", function()
-  -- swaync is started on demand via D-Bus activation (systemd user unit swaync.service)
-  -- The bar is the Quickshell one; waybar takes over if it fails to start or crashes
-  hl.exec_cmd("hypridle & (quickshell -p ~/dotfiles/quickshell-trial || waybar) & fcitx5")
+  -- Quickshell is the bar, launcher, notification daemon and lock screen
+  hl.exec_cmd("hypridle & quickshell -p ~/dotfiles/quickshell & fcitx5")
   hl.exec_cmd("swaybg -i ~/.config/farv/current/backgrounds/current-background -m fill")
   hl.exec_cmd("farv background random")
   hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
@@ -261,13 +260,12 @@ local function scratch_visible()
   return ws ~= nil and (ws.name == "special:" .. SCRATCH or ws.name == SCRATCH)
 end
 
--- QUICKSHELL TRIAL: the Alt-Tab switcher and workspace overview live in
--- ~/dotfiles/quickshell-trial and are driven over IPC. Everything marked
--- "trial" here does nothing unless that bar is running; to discard, delete the
--- marked lines.
-local QS = "quickshell ipc -p ~/dotfiles/quickshell-trial call " -- trial
+-- QUICKSHELL: the bar, its panels, the Alt-Tab switcher, the workspace
+-- overview, the launcher and the lock screen live in ~/dotfiles/quickshell
+-- and are driven over IPC.
+local QS = "quickshell ipc -p ~/dotfiles/quickshell call "
 
-local function overview_open() -- trial
+local function overview_open()
   for _, layer in ipairs(hl.get_layers()) do
     if layer.namespace == "quickshell:overview" then return true end
   end
@@ -284,12 +282,12 @@ local function scratch_gesture(direction, want_visible)
       update = function(e) travel = travel + e.delta.y end,
       finish = function(e)
         if e.cancelled or math.abs(travel) < 60 then return end -- too short, ignore
-        if direction == "down" and overview_open() then           -- trial: swipe down closes the overview
-          hl.exec_cmd(QS .. "overview close")                     -- trial
+        if direction == "down" and overview_open() then  -- swipe down closes the overview
+          hl.exec_cmd(QS .. "overview close")
         elseif scratch_visible() ~= want_visible then
           hl.dispatch(hl.dsp.workspace.toggle_special(SCRATCH))
-        elseif direction == "up" then                             -- trial: nothing to put away, so swipe up opens the overview
-          hl.exec_cmd(QS .. "overview open")                      -- trial
+        elseif direction == "up" then  -- nothing to put away, so swipe up opens the overview
+          hl.exec_cmd(QS .. "overview open")
         end
       end,
     },
@@ -321,10 +319,10 @@ hl.bind("ALT + SHIFT + Tab", switch("prev"))
 -- transparent: without it, the Tab bind firing first shadows this release bind
 hl.bind("ALT + Alt_L",       switch_end("commit"), { release = true, transparent = true, ignore_mods = true })
 hl.bind("ALT + Escape",      switch_end("cancel"))
--- the trial panels animate themselves
-hl.layer_rule({ name = "quickshell-trial", match = { namespace = "^quickshell:" }, no_anim = true })
--- trial: what is behind the launcher and the theme gallery goes out of focus
-hl.layer_rule({ name = "quickshell-trial-blur", match = { namespace = "^quickshell:(launcher|themes|clipboard|emoji)$" }, blur = true })
+-- the Quickshell panels animate themselves
+hl.layer_rule({ name = "quickshell-panels", match = { namespace = "^quickshell:" }, no_anim = true })
+-- what is behind the launcher and the theme gallery goes out of focus
+hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|clipboard|emoji)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES
@@ -417,7 +415,7 @@ hl.window_rule({
 })
 
 -- Plex (the Brave --app window from arch/applications/Plex.desktop) lives on
--- its own workspace. Workspace 6 is not persistent in waybar, so it only shows
+-- its own workspace. Workspace 6 is not persistent in the bar, so it only shows
 -- up there (with a Plex icon) while Plex is open.
 hl.window_rule({
   name = "plex-workspace",
@@ -480,13 +478,6 @@ hl.window_rule({
   name = "windowrule-18",
   match = { class = "^(Alacritty|com\\.mitchellh\\.ghostty)$" },
   scroll_touchpad = 1.5,
-})
-
--- Proper background blur for wofi
-hl.layer_rule({
-  name = "layerrule-1",
-  match = { namespace = "wofi" },
-  blur = true,
 })
 
 -- ================================
@@ -627,33 +618,25 @@ hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-t
 hl.bind("SUPER + period", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"))
 
 -- Launching
--- trial: the Quickshell launcher when that bar is running, wofi otherwise.
--- To discard, drop the first line of the command (up to the ||).
-hl.bind("SUPER + space", hl.dsp.exec_cmd(QS .. "launcher toggle || " ..
-  'pkill wofi || wofi --show drun --style="$HOME/.config/farv/current/wofi-search.css"'))
+hl.bind("SUPER + space", hl.dsp.exec_cmd(QS .. "launcher toggle"))
 
 -- Clipboard history
-hl.bind("SUPER + v", hl.dsp.exec_cmd(QS .. "clipboard toggle || ~/.local/bin/clipboard-manager"))
-
--- Aesthetics
-hl.bind("SUPER + SHIFT + space", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
+hl.bind("SUPER + v", hl.dsp.exec_cmd(QS .. "clipboard toggle"))
 
 -- Notifications
-hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle || swaync-client --toggle-panel"))
+hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle"))
 
 -- Screenshots
--- Quickshell's screenshot tool, or without it grimblast: Print copies and
--- saves, with Shift it opens the editor, with Super the editor copies HTML.
-hl.bind("Print", hl.dsp.exec_cmd(QS .. "screenshot take || grimblast save area - | satty -f -"))
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd(QS .. "screenshot edit || grimblast save area - | satty -f -"))
-hl.bind("SUPER + Print", hl.dsp.exec_cmd(QS .. "screenshot html || grimblast save area - | satty -f - --copy-command /home/tmadsen/.local/bin/screenshot-base64-html"))
+-- Quickshell's screenshot tool: Print copies and saves, with Shift it opens the editor, with Super the editor copies HTML.
+hl.bind("Print", hl.dsp.exec_cmd(QS .. "screenshot take"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(QS .. "screenshot edit"))
+hl.bind("SUPER + Print", hl.dsp.exec_cmd(QS .. "screenshot html"))
 
 -- Smiley menu
-hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle || ~/.local/bin/smiley-menu"))
+hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle"))
 
 -- Power menu
--- trial: the Quickshell bar's power panel when that bar is running, the wofi menu otherwise
-local power_menu = QS .. "power toggle || ~/.config/hypr/scripts/power-menu.sh"
+local power_menu = QS .. "power toggle"
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power_menu), { locked = true })
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd(power_menu))
 
