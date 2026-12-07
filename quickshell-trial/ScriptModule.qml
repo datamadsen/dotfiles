@@ -101,13 +101,19 @@ Item {
         onExited: root.popup.hide(root)
         onClicked: mouse => {
             if (mouse.button === Qt.LeftButton) {
-                root.run("on-click");
+                // a popup that handles clicks itself (the calendar) comes before the module's action
+                if (!(root.popup.click && root.popup.click(root)))
+                    root.run("on-click");
             } else if (mouse.button === Qt.MiddleButton) {
                 root.run("on-click-middle");
             } else if (!root.run("on-click-right") && root.conf["format-alt-click"] === "click-right") {
                 root.showAlt = !root.showAlt;
             }
         }
-        onWheel: wheel => root.run(wheel.angleDelta.y > 0 ? "on-scroll-up" : "on-scroll-down")
+        onWheel: wheel => {
+            // a module without scroll actions hands the wheel to its popup (the calendar pages months)
+            if (!root.run(wheel.angleDelta.y > 0 ? "on-scroll-up" : "on-scroll-down") && root.popup.scroll)
+                root.popup.scroll(wheel.angleDelta.y > 0 ? -1 : 1);
+        }
     }
 }

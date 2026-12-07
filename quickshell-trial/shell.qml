@@ -103,7 +103,7 @@ ShellRoot {
                     ScriptModule {
                         required property string modelData
                         conf: Waybar.cfg[modelData]
-                        popup: tip
+                        popup: modelData === "custom/clock" ? calendar : tip
                         height: parent.height
                     }
                 }
@@ -138,7 +138,7 @@ ShellRoot {
                     ScriptModule {
                         required property string modelData
                         conf: Waybar.cfg[modelData]
-                        popup: tip
+                        popup: modelData === "custom/clock" ? calendar : tip
                         height: parent.height
                     }
                 }
@@ -151,6 +151,11 @@ ShellRoot {
 
             Tip {
                 id: tip
+                bar: bar
+            }
+
+            CalendarPopup {
+                id: calendar
                 bar: bar
             }
 
