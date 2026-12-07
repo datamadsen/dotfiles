@@ -29,6 +29,7 @@ ggml-vulkan
 ghostty
 git
 github-cli
+grim
 gst-plugin-pipewire
 hypridle
 hyprland
@@ -47,6 +48,7 @@ kitty
 lazydocker
 lazygit
 less
+libnotify
 libpulse
 libreoffice-fresh
 linux
@@ -56,8 +58,8 @@ loupe
 mandoc
 mpv
 nautilus
-neofetch
 neo-matrix
+neofetch
 neovim
 nodejs
 noto-fonts-cjk
@@ -66,13 +68,16 @@ npm
 nss-mdns
 obs-studio
 openssh
+pacman-contrib
 pamixer
 pavucontrol
 pipewire
 pipewire-alsa
 pipewire-jack
 pipewire-pulse
+playerctl
 plymouth
+quickshell
 ripgrep
 rmtrash
 satty
@@ -92,11 +97,12 @@ ttf-cascadia-mono-nerd
 tuxedo-control-center-bin
 unimatrix-git
 unzip
+upower
 wget
 wiremix
 wireplumber
-wl-clipboard
 wl-clip-persist
+wl-clipboard
 wtype
 xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland

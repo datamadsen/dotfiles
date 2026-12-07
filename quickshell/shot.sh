@@ -34,7 +34,7 @@ edit | html)
     out="$(dirname "$src")/edit.png"
     cut "$out" || exit 1
     if [ "$then" = html ]; then
-        exec satty -f "$out" --copy-command "$HOME/.local/bin/screenshot-base64-html"
+        exec satty -f "$out" --copy-command "$(dirname "$(readlink -f "$0")")/copy-as-html.sh"
     fi
     exec satty -f "$out"
     ;;
