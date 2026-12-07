@@ -12,6 +12,11 @@
 last=$(journalctl -b -q -o cat _COMM=systemd-sleep 2>/dev/null \
        | sed -n "s/.*Performing sleep operation '\([a-z-]*\)'.*/\1/p" | tail -1)
 [ "$last" = hibernate ] || exit 0
+# The Quickshell lock screen lets go when asked over its IPC. The call also
+# succeeds when that screen is not the one locking, so hyprlock is tried too
+# whenever it is running.
+quickshell ipc -p ~/dotfiles/quickshell-trial call lock unlock >/dev/null 2>&1 \
+    && ! pidof hyprlock >/dev/null && exit 0
 # hyprlock unlocks on SIGUSR1 ("Unlocking with a SIGUSR1" in its log). That is
 # independent of logind session bookkeeping, which proved unreliable: when
 # Hyprland ran under the user manager's hyprland.service (until 2026-10-24),

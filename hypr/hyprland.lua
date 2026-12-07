@@ -637,7 +637,7 @@ local power_menu = QS .. "power toggle || ~/.config/hypr/scripts/power-menu.sh"
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power_menu), { locked = true })
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd(power_menu))
 
--- Lock (through logind, so hypridle starts hyprlock the same way as on lid close / idle)
+-- Lock (through logind, so hypridle locks the same way as on lid close / idle: scripts/lock.sh)
 hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"))
 
 -- ================================

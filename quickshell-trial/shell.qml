@@ -74,6 +74,8 @@ ShellRoot {
 
     Emoji {}
 
+    Lock {}
+
     Variants {
         model: Quickshell.screens
 

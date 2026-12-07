@@ -98,7 +98,7 @@ fi
 
 # ---------------------------------------------------------------- power
 section=power
-add "󰌾 Lock"                       "hyprlock"
+add "󰌾 Lock"                       "loginctl lock-session"
 if logind_can CanSuspendThenHibernate; then
     add "⏾ Suspend"                    "systemctl suspend-then-hibernate"   # s2idle, hibernates after 2h on battery (see arch/hibernation)
 elif logind_can CanSuspend; then
