@@ -85,12 +85,30 @@ Singleton {
     }
 
     FileView {
+        id: tokens
+        property bool failed: false
         path: root.path
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.apply(root.parse(text()))
-        onLoadFailed: root.apply({})
+        onLoaded: {
+            failed = false;
+            root.apply(root.parse(text()));
+        }
+        onLoadFailed: {
+            failed = true;
+            root.apply({});
+        }
+    }
+
+    // A style's file can be gone for a moment (farv being reinstalled takes its
+    // styles away and puts them back), and with it the watch on it: keep
+    // asking until it can be read again.
+    Timer {
+        interval: 2000
+        repeat: true
+        running: tokens.failed && root.path !== ""
+        onTriggered: tokens.reload()
     }
 
     Process {
