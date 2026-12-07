@@ -102,7 +102,7 @@ PanelWindow {
         onTriggered: root.shown = false
     }
 
-    Rectangle {
+    Box {
         id: box
 
         anchors.centerIn: parent
@@ -136,7 +136,7 @@ PanelWindow {
             font.pixelSize: Theme.fontSize + 6
         }
 
-        Rectangle {
+        Box {
             id: track
             anchors.left: icon.right
             anchors.leftMargin: 14
@@ -148,7 +148,7 @@ PanelWindow {
             visible: root.kind !== "mic"
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
-            Rectangle {
+            Box {
                 id: fill
                 width: parent.width * Math.max(0, Math.min(1, root.level))
                 height: parent.height
@@ -157,7 +157,7 @@ PanelWindow {
                 Behavior on width { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
             }
 
-            Rectangle {
+            Box {
                 visible: peak.enabled
                 width: fill.width * Math.max(0, Math.min(1, peak.peak))
                 height: parent.height

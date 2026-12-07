@@ -248,7 +248,7 @@ PopupWindow {
         }
     }
 
-    Rectangle {
+    Box {
         id: box
 
         x: root.room
@@ -389,7 +389,7 @@ PopupWindow {
                                 { label: String.fromCodePoint(0xF0142), step: 1 }     // chevron right
                             ]
 
-                            Rectangle {
+                            Box {
                                 id: nav
 
                                 required property var modelData
@@ -486,7 +486,7 @@ PopupWindow {
                                 width: root.cell
                                 height: root.cell - 4
 
-                                Rectangle {
+                                Box {
                                     anchors.centerIn: parent
                                     width: 30
                                     height: 30
@@ -497,7 +497,7 @@ PopupWindow {
                                 }
 
                                 // a selected today: a ring around the filled marker
-                                Rectangle {
+                                Box {
                                     anchors.centerIn: parent
                                     width: 36
                                     height: 36
@@ -516,7 +516,7 @@ PopupWindow {
                                     Repeater {
                                         model: Math.min(3, root.busy[root.iso(day.modelData)] ?? 0)
 
-                                        Rectangle {
+                                        Box {
                                             width: Style.soft ? 4 : 3
                                             height: width
                                             radius: Style.pill(height)
@@ -620,7 +620,7 @@ PopupWindow {
                             font.pixelSize: Theme.fontSize - 3
                         }
 
-                        Rectangle {
+                        Box {
                             x: 62
                             width: 3
                             height: parent.height

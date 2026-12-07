@@ -60,7 +60,7 @@ Item {
     }
 
     // ---- cover ----
-    Rectangle {
+    Box {
         id: cover
 
         width: 72
@@ -188,7 +188,7 @@ Item {
     }
 
     // ---- how far along ----
-    Rectangle {
+    Box {
         id: line
         anchors.left: title.left
         anchors.right: parent.right
@@ -197,7 +197,7 @@ Item {
         radius: Style.pill(height)
         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
-        Rectangle {
+        Box {
             width: parent.width * root.part
             height: parent.height
             radius: parent.radius

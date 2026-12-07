@@ -208,7 +208,7 @@ PanelWindow {
         }
     }
 
-    Rectangle {
+    Box {
         id: box
 
         anchors.centerIn: parent
@@ -321,7 +321,7 @@ PanelWindow {
             boundsBehavior: Flickable.StopAtBounds
             highlightMoveDuration: 110
             highlightResizeDuration: 0
-            highlight: Rectangle {
+            highlight: Box {
                 radius: Style.radiusSmall
                 color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.28)
             }

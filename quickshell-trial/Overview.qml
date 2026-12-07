@@ -216,7 +216,7 @@ PanelWindow {
                     onBackgroundClicked: root.go(cell.modelData)
                 }
 
-                Rectangle {
+                Box {
                     anchors.fill: mini
                     anchors.margins: -4
                     radius: Style.soft ? mini.radius + 4 : 0

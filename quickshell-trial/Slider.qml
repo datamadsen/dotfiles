@@ -40,7 +40,7 @@ Item {
         anchors.rightMargin: 12
         height: parent.height
 
-        Rectangle {
+        Box {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: Style.track
@@ -48,7 +48,7 @@ Item {
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.2)
         }
 
-        Rectangle {
+        Box {
             id: fill
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width * Math.max(0, Math.min(1, root.value))
@@ -58,7 +58,7 @@ Item {
             Behavior on width { enabled: !area.pressed; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
 
-        Rectangle {
+        Box {
             x: fill.width - width / 2
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool held: area.pressed || area.containsMouse

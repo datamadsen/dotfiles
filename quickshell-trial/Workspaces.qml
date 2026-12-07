@@ -61,7 +61,7 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                 }
 
-                Rectangle {
+                Box {
                     visible: button.ws?.urgent ?? false
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
@@ -87,7 +87,7 @@ Item {
         }
     }
 
-    Rectangle {
+    Box {
         visible: root.activeItem !== null
         z: -1
         x: root.activeItem?.x ?? 0

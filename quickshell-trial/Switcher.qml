@@ -98,7 +98,7 @@ PanelWindow {
         onTriggered: root.shown = root.open
     }
 
-    Rectangle {
+    Box {
         id: box
 
         x: root.room
@@ -172,7 +172,7 @@ PanelWindow {
                             }
                         }
 
-                        Rectangle {
+                        Box {
                             anchors.fill: parent
                             anchors.margins: -4
                             radius: Style.soft ? Style.radiusSmall + 4 : 0

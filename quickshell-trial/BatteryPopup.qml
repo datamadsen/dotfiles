@@ -173,13 +173,13 @@ BarPopup {
                     }
                 }
 
-                Rectangle {
+                Box {
                     width: parent.width
                     height: Style.track
                     radius: Style.pill(height)
                     color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
-                    Rectangle {
+                    Box {
                         width: parent.width * Math.min(1, meter.modelData.part)
                         height: parent.height
                         radius: parent.radius
@@ -233,7 +233,7 @@ BarPopup {
                     width: (chart.width - chart.spacing * ((root.bat?.draw.length ?? 1) - 1)) / Math.max(1, root.bat?.draw.length ?? 1)
                     height: chart.height
 
-                    Rectangle {
+                    Box {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: slot.modelData === null ? 1 : Math.max(2, Math.min(1, slot.modelData / (root.bat?.draw_max ?? 30)) * parent.height)

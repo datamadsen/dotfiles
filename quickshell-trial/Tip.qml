@@ -49,7 +49,7 @@ PopupWindow {
         onTriggered: root.shown = true
     }
 
-    Rectangle {
+    Box {
         id: box
         x: root.room
         y: Style.lift

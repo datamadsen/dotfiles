@@ -164,7 +164,7 @@ PanelWindow {
         }
     }
 
-    Rectangle {
+    Box {
         id: box
 
         anchors.centerIn: parent
@@ -271,7 +271,7 @@ PanelWindow {
             Repeater {
                 model: Style.available
 
-                Rectangle {
+                Box {
                     id: chip
 
                     required property string modelData
@@ -371,7 +371,7 @@ PanelWindow {
                     }
 
                     // a small desktop in the theme's own colours
-                    Rectangle {
+                    Box {
                         id: desk
 
                         width: parent.width
@@ -443,7 +443,7 @@ PanelWindow {
                         }
                     }
 
-                    Rectangle {
+                    Box {
                         anchors.fill: desk
                         anchors.margins: -4
                         radius: Style.soft ? desk.radius + 4 : 0
@@ -573,7 +573,7 @@ PanelWindow {
                         }
                     }
 
-                    Rectangle {
+                    Box {
                         anchors.fill: parent
                         radius: Style.soft ? Style.radiusSmall + 2 : 0
                         color: "transparent"

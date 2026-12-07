@@ -20,7 +20,8 @@ Item {
     // rounder shapes get a gentler shadow
     readonly property real strength: (Theme.dark ? 1 : 0.6) * (Style.soft ? 0.8 : 1)
     // follows the corners of the panel it is in
-    property real radius: parent && parent.radius !== undefined ? parent.radius : 0
+    // (under cut corners a tighter curve, so that it stays behind the cut)
+    property real radius: (parent && parent.radius !== undefined ? parent.radius : 0) * (Style.cut ? 0.5 : 1)
 
     anchors.fill: parent
     z: -1

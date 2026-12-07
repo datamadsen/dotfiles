@@ -26,7 +26,7 @@ Item {
         asynchronous: true
     }
 
-    Rectangle {
+    Box {
         anchors.fill: parent
         visible: !image.visible
         radius: Style.soft ? Math.min(Style.radiusMid, width / 4) : 0

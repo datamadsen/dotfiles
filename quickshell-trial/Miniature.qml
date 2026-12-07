@@ -113,7 +113,7 @@ Item {
             }
         }
 
-        Rectangle {
+        Box {
             visible: root.empty
             anchors.centerIn: parent
             z: 20

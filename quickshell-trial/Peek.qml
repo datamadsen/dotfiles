@@ -100,7 +100,7 @@ PopupWindow {
         onTriggered: Hyprland.refreshToplevels()
     }
 
-    Rectangle {
+    Box {
         id: box
 
         x: root.roomLeft
@@ -178,7 +178,7 @@ PopupWindow {
         }
 
         // outline that sets the miniature screen apart from the popup around it
-        Rectangle {
+        Box {
             x: root.pad - 1
             y: root.pad - 1
             width: root.miniWidth + 2

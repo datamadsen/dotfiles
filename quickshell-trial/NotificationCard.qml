@@ -4,7 +4,7 @@ import Quickshell.Services.Notifications
 // One notification: who it is from and when, what it says, and its actions as
 // quiet links. A click opens it (its default action) and dismisses it; the
 // cross only dismisses. Used for the toasts and for the list in the panel.
-Rectangle {
+Box {
     id: root
 
     required property var note

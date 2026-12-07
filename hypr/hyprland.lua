@@ -695,7 +695,12 @@ local look = { general = {}, decoration = {} }
 look.general.gaps_in = tonumber(style.gaps_in)
 look.general.gaps_out = tonumber(style.gaps_out)
 look.general.border_size = tonumber(style.border)
-look.decoration.rounding = tonumber(style.rounding)
+-- windows may have a size of their own, apart from the panels
+look.decoration.rounding = tonumber(style.window_rounding) or tonumber(style.rounding)
+if style.corner == "cut" then
+  -- a straight line instead of a curve: the corners are sliced off
+  look.decoration.rounding_power = 1.0
+end
 if style.shadow == "1" then
   -- wide and faint, so that windows seem to float a little above the wallpaper
   look.decoration.shadow = { enabled = true, range = 24, render_power = 3, color = "rgba(00000055)" }

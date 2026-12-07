@@ -215,7 +215,7 @@ BarPopup {
             Repeater {
                 model: root.toggles
 
-                Rectangle {
+                Box {
                     id: tile
 
                     required property var modelData
@@ -328,7 +328,7 @@ BarPopup {
                 width: parent.width
                 height: concernValue.implicitHeight
 
-                Rectangle {
+                Box {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 6
                     height: 6
@@ -402,13 +402,13 @@ BarPopup {
                         }
                     }
 
-                    Rectangle {
+                    Box {
                         width: parent.width
                         height: Style.track
                         radius: Style.pill(height)
                         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
 
-                        Rectangle {
+                        Box {
                             width: parent.width * Math.min(1, meter.part)
                             height: parent.height
                             radius: parent.radius
@@ -437,7 +437,7 @@ BarPopup {
         Repeater {
             model: root.statuses
 
-            Rectangle {
+            Box {
                 id: line
 
                 required property var modelData
@@ -529,7 +529,7 @@ BarPopup {
         Repeater {
             model: root.powers
 
-            Rectangle {
+            Box {
                 id: button
 
                 required property var modelData

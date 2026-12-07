@@ -16,6 +16,7 @@ Singleton {
     property real gapsOut: 0            // space between windows and the screen edge
     property real opacity: 1            // how solid panels are
     property bool floatingBar: false
+    property bool cut: false            // corners sliced off straight instead of rounded (see Box)
     property bool accentOutline: true   // panels outlined in the accent colour, else a faint line
 
     readonly property string path: Theme.stylePath
@@ -74,6 +75,7 @@ Singleton {
         const solid = Number(tokens.opacity);
         opacity = solid > 0 && solid <= 1 ? solid : 1;
         floatingBar = tokens.bar === "floating";
+        cut = tokens.corner === "cut";
         accentOutline = tokens.outline !== "subtle";
     }
 

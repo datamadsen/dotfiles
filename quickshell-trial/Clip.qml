@@ -33,7 +33,7 @@ Item {
         layer.enabled: root.radius > 0
         layer.smooth: true
 
-        Rectangle {
+        Box {
             anchors.fill: parent
             radius: root.radius
             color: "black"

@@ -105,7 +105,7 @@ PopupWindow {
         }
     }
 
-    Rectangle {
+    Box {
         id: box
 
         x: root.room

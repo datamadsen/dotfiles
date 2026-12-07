@@ -197,7 +197,7 @@ Item {
                 topPadding: 22
                 spacing: 12
 
-                Rectangle {
+                Box {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 5
                     width: 8
@@ -280,7 +280,7 @@ Item {
                 Repeater {
                     model: 28
 
-                    Rectangle {
+                    Box {
                         required property int index
                         readonly property bool on: index < blocks.count
 
@@ -323,7 +323,7 @@ Item {
             anchors.bottomMargin: 32
             spacing: 14
 
-            Rectangle {
+            Box {
                 id: lockCover
                 width: 52
                 height: 52
