@@ -426,6 +426,23 @@ hl.window_rule({
   opacity = "1 1",
 })
 
+-- YouTube (the Brave --app window from the YouTube launcher entry) likewise,
+-- on workspace 7.
+hl.window_rule({
+  name = "youtube-workspace",
+  match = { class = "^brave-(www\\.)?youtube\\.com__.*" },
+  workspace = "7",
+  opacity = "1 1",
+})
+
+-- Spotify likewise, on workspace 8.
+hl.window_rule({
+  name = "spotify-workspace",
+  match = { class = "^[Ss]potify$" },
+  workspace = "8",
+  opacity = "1 1",
+})
+
 -- Small TUI info panels (battery info from the power menu, etc.)
 hl.window_rule({
   name = "windowrule-tui-info",

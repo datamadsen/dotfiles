@@ -35,9 +35,13 @@
       "4": "",
       "5": "󰻞",
       "6": "󰚺",
-      "7": "7",
-      "8": "8",
+      "7": "",
+      "8": "󰓇",
       "9": "9"
+    },
+    // Quickshell only: glyphs that are drawn larger than their neighbours, evened out
+    "icon-scale": {
+      "6": 0.8
     },
     "tooltips": {
       "default": "Workspace {name}",
@@ -46,7 +50,9 @@
       "3": "Misc",
       "4": "Mail",
       "5": "Chat",
-      "6": "Plex"
+      "6": "Plex",
+      "7": "YouTube",
+      "8": "Spotify"
     },
     "persistent-workspaces": {
       "1": [],

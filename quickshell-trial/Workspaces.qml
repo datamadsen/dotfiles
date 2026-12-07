@@ -57,7 +57,7 @@ Item {
                     color: Theme.text
                     opacity: button.ws || button.modelData === root.activeId || area.containsMouse ? 1 : 0.45
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSize
+                    font.pixelSize: Math.round(Theme.fontSize * (root.conf["icon-scale"]?.[button.modelData] ?? 1))
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                 }
 
