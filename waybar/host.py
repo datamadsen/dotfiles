@@ -7,6 +7,8 @@ Long-running: refreshes every INTERVAL seconds and prints one JSON line.
             pending package updates (checked every UPDATE_INTERVAL in a
             background thread), failed systemd units, whether a reboot is
             needed, and the state of the dotfiles repo.
+  system  - the same facts as data, for the Quickshell bar's own panel (waybar
+            ignores it)
   class   - "attention" when something needs a look (failed unit, reboot
             needed, disk nearly full); otherwise "ok".
 
@@ -121,6 +123,33 @@ def disks():
     return out
 
 
+def uptime():
+    """How long the machine has been up, as "3 days" or "5 h 12 min"."""
+    try:
+        seconds = float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError):
+        return None
+    days, hours, minutes = int(seconds // 86400), int(seconds % 86400 // 3600), int(seconds % 3600 // 60)
+    if days:
+        return f"{days} day{'s' if days != 1 else ''}" + (f" {hours} h" if hours else "")
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def memory():
+    """(used, total) bytes, counting reclaimable cache as free."""
+    try:
+        info = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+        total = int(info["MemTotal"].split()[0]) * 1024
+        return total - int(info["MemAvailable"].split()[0]) * 1024, total
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def is_virtual(interface):
+    """Bridges and container networks, which the popup tucks away."""
+    return interface.startswith(("docker", "br-", "virbr", "veth", "lxc", "podman"))
+
+
 def failed_units():
     out = []
     for scope in ([], ["--user"]):
@@ -203,7 +232,8 @@ def build():
     text = f"{icon} {host}" if icon else f"@{host}"
     attention = []
 
-    lines = [f"<b>{escape(host)}</b>", dim("  ·  ".join(escape(p) for p in versions())), ""]
+    version_parts = versions()
+    lines = [f"<b>{escape(host)}</b>", dim("  ·  ".join(escape(p) for p in version_parts)), ""]
 
     addrs = addresses()
     if addrs:
@@ -211,7 +241,8 @@ def build():
         lines += [f"<tt>{dim(i.ljust(w))}  {a}</tt>" for i, a in addrs]
         lines.append("")
 
-    for mnt, used, total in disks():
+    disk_list = disks()
+    for mnt, used, total in disk_list:
         pct = used / total * 100
         label = f"{pct:.0f}%"
         if pct >= DISK_WARN_PCT:
@@ -266,10 +297,26 @@ def build():
         hint = "click to run a system upgrade"
     lines.append(dim(f"<i>{hint}</i>"))
 
+    mem = memory()
     return {
         "text": text,
         "tooltip": "\n".join(lines),
         "class": "attention" if attention else "ok",
+        # not a waybar field: the Quickshell bar draws its own panel from this
+        "system": {
+            "host": host,
+            "icon": icon or "",
+            "versions": version_parts,
+            "uptime": uptime(),
+            "memory": {"used": mem[0], "total": mem[1]} if mem else None,
+            "addresses": [{"name": i, "address": a, "virtual": is_virtual(i)} for i, a in addrs],
+            "disks": [{"mount": m, "used": u, "total": t, "warn": u / t * 100 >= DISK_WARN_PCT} for m, u, t in disk_list],
+            "updates": {"count": count, "names": names, "last": last},
+            "failed": failed,
+            "reboot": reboot_needed(),
+            "dotfiles": {"branch": df[0], "dirty": df[1], "ahead": df[2]} if df else None,
+            "action": hint.replace("click to ", ""),
+        },
     }
 
 

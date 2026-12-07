@@ -27,6 +27,14 @@ ShellRoot {
     signal powerRequested()
 
     IpcHandler {
+        target: "battery"
+
+        function toggle(): void {
+            Desk.batteryRequested();
+        }
+    }
+
+    IpcHandler {
         target: "power"
 
         function toggle(): void {
@@ -61,11 +69,6 @@ ShellRoot {
                 return t;
             }
 
-            // the power icon goes right after the clock
-            readonly property int clockAt: Waybar.rightModules.indexOf("custom/clock")
-            readonly property var modulesBeforePower: clockAt < 0 ? Waybar.rightModules : Waybar.rightModules.slice(0, clockAt + 1)
-            readonly property var modulesAfterPower: clockAt < 0 ? [] : Waybar.rightModules.slice(clockAt + 1)
-
             screen: modelData
             anchors {
                 top: true
@@ -98,55 +101,41 @@ ShellRoot {
                 spacing: 13
 
                 Repeater {
-                    model: bar.modulesBeforePower
+                    model: Waybar.rightModules
 
                     ScriptModule {
                         required property string modelData
                         conf: Waybar.cfg[modelData]
-                        popup: modelData === "custom/clock" ? calendar : tip
+                        // the clock and the computer have panels of their own
+                        popup: modelData === "custom/clock" ? calendar : modelData === "custom/hostname" ? systemPanel : modelData === "custom/battery" ? batteryPopup : tip
                         height: parent.height
-                    }
-                }
-
-                // power menu, right after the clock
-                Item {
-                    width: powerIcon.implicitWidth
-                    height: parent.height
-
-                    Text {
-                        id: powerIcon
-                        anchors.centerIn: parent
-                        text: String.fromCodePoint(0xF0425)
-                        color: powerPanel.shown || powerArea.containsMouse ? Theme.border : Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSize
-                        Behavior on color { ColorAnimation { duration: 150 } }
-                    }
-
-                    MouseArea {
-                        id: powerArea
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        hoverEnabled: true
-                        onClicked: powerPanel.toggle()
-                    }
-                }
-
-                Repeater {
-                    model: bar.modulesAfterPower
-
-                    ScriptModule {
-                        required property string modelData
-                        conf: Waybar.cfg[modelData]
-                        popup: modelData === "custom/clock" ? calendar : tip
-                        height: parent.height
+                        Component.onCompleted: {
+                            if (modelData === "custom/hostname")
+                                systemPanel.home = this;
+                            else if (modelData === "custom/battery")
+                                batteryPopup.home = this;
+                        }
                     }
                 }
             }
 
-            PowerPanel {
-                id: powerPanel
+            SystemPanel {
+                id: systemPanel
                 bar: bar
+            }
+
+            BatteryPopup {
+                id: batteryPopup
+                bar: bar
+            }
+
+            Connections {
+                target: Desk
+
+                function onBatteryRequested() {
+                    if (bar.screen === Desk.screen)
+                        batteryPopup.toggle();
+                }
             }
 
             Tip {
@@ -172,10 +161,10 @@ ShellRoot {
                     if (bar.screen !== Desk.screen)
                         return;
                     // a fullscreen window hides the bar and the panel with it: use the wofi menu there
-                    if (Hyprland.focusedWorkspace?.hasFullscreen && !powerPanel.shown)
+                    if (Hyprland.focusedWorkspace?.hasFullscreen && !systemPanel.shown)
                         Quickshell.execDetached(["sh", "-c", "~/.config/hypr/scripts/power-menu.sh"]);
                     else
-                        powerPanel.toggle();
+                        systemPanel.toggle();
                 }
 
                 function onPeekRequested(ws) {

@@ -256,6 +256,59 @@ def period_line(label, start, end, charge0, charge1, samples, s, now_ts=None, no
     return (f"<tt>{label} {duration(secs):>7}   {used_wh:5.1f} Wh  {pct:3.0f}%  {avg_w:4.1f} W</tt>{tail}")
 
 
+def period_data(label, start, end, charge0, charge1, samples, s, now_ts=None, note=""):
+    """The same facts as period_line, as data for the Quickshell bar's panel."""
+    secs = end - start
+    if secs <= 0:
+        return None
+    on_ac = any(st in "CF" for ts, _, _, st in samples if start <= ts <= end)
+    used_wh = s.wh(charge0 - charge1)
+    row = {
+        "label": label,
+        "duration": duration(secs),
+        "when": span(start, end) if now_ts is None else f"since {clock(start)}",
+        "note": note or "",
+        "on_charger": bool(on_ac or used_wh < 0),
+    }
+    if not row["on_charger"]:
+        row.update(wh=round(used_wh, 1), pct=round((charge0 - charge1) / s.full * 100) if s.full else 0,
+                   w=round(used_wh / (secs / 3600), 1))
+    return row
+
+
+def periods_data(s, samples, events):
+    """(away rows, sleep rows) for the panel: the periods the tooltip lists."""
+    away = []
+    returns = [e for e in events if e[1] in ("back", "wake")]
+    if returns:
+        ts, _, charge, _, _ = returns[-1]
+        away.append(period_data("since back", ts, s.ts, charge, s.charge, samples, s, now_ts=s.ts))
+    last = last_pair(events, "away", "back")
+    if last:
+        (t0, _, c0, _, _), (t1, _, c1, _, _) = last
+        away.append(period_data("last away", t0, t1, c0, c1, samples, s))
+    sleeps = [p for p in pairs(events, "sleep", "wake") if p[1][0] - p[0][0] >= SLEEP_MIN]
+    asleep = [period_data("", t0, t1, c0, c1, samples, s, note=kind)
+              for (t0, _, c0, _, _), (t1, _, c1, _, kind) in reversed(sleeps[-SLEEP_ROWS:])]
+    return [r for r in away if r], [r for r in asleep if r]
+
+
+def draw_data(s, samples):
+    """Average draw per bucket over the last SPARK_HOURS (None where not on battery)."""
+    now = s.ts
+    window = SPARK_HOURS * 3600
+    width = window / SPARK_BUCKETS
+    sums = [0.0] * SPARK_BUCKETS
+    counts = [0] * SPARK_BUCKETS
+    for ts, _, power, st in samples:
+        if ts < now - window or st != "D":
+            continue
+        i = min(SPARK_BUCKETS - 1, int((ts - (now - window)) / width))
+        sums[i] += power / 1e6
+        counts[i] += 1
+    return [round(sums[i] / counts[i], 1) if counts[i] else None for i in range(SPARK_BUCKETS)]
+
+
 def pairs(events, start_kind, end_kind):
     """All (start, end) event pairs of the given kinds, oldest first."""
     start = None
@@ -371,6 +424,25 @@ def build(samples, events):
     elif s.discharging and s.capacity <= WARNING:
         cls = "warning"
     icon = icon_for(s)
+    away_rows, sleep_rows = periods_data(s, samples, events)
+    data = {
+        "state": state,
+        "icon": icon,
+        "percent": s.capacity,
+        "charging": s.charging,
+        "discharging": s.discharging,
+        "watts": round(s.power_w, 1),
+        "time": f"{duration(left * 3600)} {'to full' if s.charging else 'left'}" if left is not None else "",
+        "now_wh": round(s.wh(s.charge), 1),
+        "full_wh": round(s.wh(s.full), 1),
+        "design_wh": round(s.wh(s.design), 1),
+        "cycles": s.cycles,
+        "draw": draw_data(s, samples),
+        "draw_hours": SPARK_HOURS,
+        "draw_max": SPARK_MAX_W,
+        "away": away_rows,
+        "sleep": sleep_rows,
+    }
     show = s.charging or (s.discharging and (s.capacity <= SHOW_BELOW or (left is not None and left < SHOW_UNDER_HOURS)))
     return {
         "text": icon if show else "",
@@ -378,6 +450,8 @@ def build(samples, events):
         "tooltip": "\n".join(lines),
         "class": cls,
         "percentage": s.capacity,
+        # not a waybar field: the Quickshell bar draws its own panel from this
+        "battery": data,
     }
 
 

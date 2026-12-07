@@ -10,6 +10,7 @@ Singleton {
     id: root
 
     signal themePickerRequested()
+    signal batteryRequested()
 
     readonly property var conf: Waybar.cfg["hyprland/workspaces"] ?? {}
 
