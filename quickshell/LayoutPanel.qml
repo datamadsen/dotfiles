@@ -14,10 +14,6 @@ BarPopup {
     readonly property string current: Layouts.of(wsId)
     // small things to do in the arrangement in use: label, message to the layout
     readonly property var extras: ({
-        tiles: [["Flip split", "togglesplit"], ["Swap sides", "swapsplit"]],
-        main: [["Make this the main window", "swapwithmaster"]],
-        top: [["Make this the main window", "swapwithmaster"]],
-        centre: [["Make this the main window", "swapwithmaster"]],
         columns: [["Narrower", "colresize -conf"], ["Wider", "colresize +conf"]],
         single: [["Previous", "cycleprev"], ["Next", "cyclenext"]]
     })
@@ -102,7 +98,7 @@ BarPopup {
             }
 
             Text {
-                text: root.count === 1 ? "1 window" : root.count + " windows · click again to rotate them"
+                text: root.count === 1 ? "1 window" : root.count + " windows · click again to rotate"
                 color: Theme.dim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3
@@ -193,7 +189,7 @@ BarPopup {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - links.width - 12
+            width: parent.width - (links.width > 0 ? links.width + 12 : 0)
             text: Layouts.option(root.current).detail
             elide: Text.ElideRight
             color: Theme.dim
