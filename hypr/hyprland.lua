@@ -622,7 +622,7 @@ hl.bind("SUPER + v", hl.dsp.exec_cmd("~/.local/bin/clipboard-manager"))
 hl.bind("SUPER + SHIFT + space", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 
 -- Notifications
-hl.bind("SUPER + comma", hl.dsp.exec_cmd("swaync-client --toggle-panel"))
+hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle || swaync-client --toggle-panel"))
 
 -- Screenshots
 hl.bind("Print", hl.dsp.exec_cmd("grimblast save area - | satty -f -"))

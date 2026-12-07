@@ -26,6 +26,24 @@ ShellRoot {
 
     signal powerRequested()
 
+    Toasts {}
+
+    IpcHandler {
+        target: "notifications"
+
+        function toggle(): void {
+            Notifs.panelRequested();
+        }
+
+        function dnd(): void {
+            Notifs.dnd = !Notifs.dnd;
+        }
+
+        function clear(): void {
+            Notifs.clear();
+        }
+    }
+
     IpcHandler {
         target: "battery"
 
@@ -94,6 +112,14 @@ ShellRoot {
                 title: bar.title
             }
 
+            // The bell takes the place of waybar's notification module, which
+            // asks swaync: here the bar itself keeps the notifications.
+            readonly property int bellAt: Waybar.rightModules.indexOf("custom/notification")
+            readonly property var modulesBeforeBell: bellAt < 0 ? [] : Waybar.rightModules.slice(0, bellAt)
+            readonly property var modulesAfterBell: Waybar.rightModules.slice(bellAt + 1)
+
+            readonly property var panels: ({ "custom/clock": calendar, "custom/hostname": systemPanel, "custom/battery": batteryPopup, "tip": tip })
+
             Row {
                 anchors.right: parent.right
                 anchors.rightMargin: 13
@@ -101,20 +127,54 @@ ShellRoot {
                 spacing: 13
 
                 Repeater {
-                    model: Waybar.rightModules
+                    model: bar.modulesBeforeBell
 
-                    ScriptModule {
-                        required property string modelData
-                        conf: Waybar.cfg[modelData]
-                        // the clock and the computer have panels of their own
-                        popup: modelData === "custom/clock" ? calendar : modelData === "custom/hostname" ? systemPanel : modelData === "custom/battery" ? batteryPopup : tip
+                    BarModule {
+                        panels: bar.panels
                         height: parent.height
-                        Component.onCompleted: {
-                            if (modelData === "custom/hostname")
-                                systemPanel.home = this;
-                            else if (modelData === "custom/battery")
-                                batteryPopup.home = this;
+                    }
+                }
+
+                // only there when something is waiting or do-not-disturb is on;
+                // right click switches do-not-disturb
+                Item {
+                    id: bell
+
+                    visible: Notifs.count > 0 || Notifs.dnd
+                    width: bellIcon.implicitWidth
+                    height: parent.height
+
+                    Text {
+                        id: bellIcon
+                        anchors.centerIn: parent
+                        text: String.fromCodePoint(Notifs.dnd ? 0xF009B : 0xF116B)
+                        color: Notifs.count > 0 && !Notifs.dnd ? Theme.border : Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onEntered: notificationPanel.show(bell)
+                        onExited: notificationPanel.hide(bell)
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.LeftButton)
+                                notificationPanel.click(bell);
+                            else
+                                Notifs.dnd = !Notifs.dnd;
                         }
+                    }
+                }
+
+                Repeater {
+                    model: bar.modulesAfterBell
+
+                    BarModule {
+                        panels: bar.panels
+                        height: parent.height
                     }
                 }
             }
@@ -127,6 +187,25 @@ ShellRoot {
             BatteryPopup {
                 id: batteryPopup
                 bar: bar
+            }
+
+            NotificationPanel {
+                id: notificationPanel
+                bar: bar
+            }
+
+            Connections {
+                target: Notifs
+
+                function onPanelRequested() {
+                    if (bar.screen !== Desk.screen)
+                        return;
+                    // under the bell when it is showing, else at the bar's right end
+                    if (bell.visible && !notificationPanel.shown)
+                        notificationPanel.click(bell);
+                    else
+                        notificationPanel.toggle();
+                }
             }
 
             Connections {
