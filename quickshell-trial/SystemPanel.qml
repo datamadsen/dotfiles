@@ -19,7 +19,8 @@ BarPopup {
     property var entries: []
     property string armed: ""   // power action waiting for its confirming click
     readonly property var toggles: entries.filter(e => e.section === "toggle")
-    readonly property var statuses: entries.filter(e => e.section === "status")
+    // the script's "now playing" row is left out: the media card shows that
+    readonly property var statuses: entries.filter(e => e.section === "status" && !e.command.startsWith("playerctl "))
     readonly property var powers: entries.filter(e => e.section === "power")
     readonly property var risky: ["Reboot", "Shutdown", "Logout"]
     readonly property var sink: Pipewire.defaultAudioSink
@@ -157,6 +158,18 @@ BarPopup {
     }
 
     Rule {}
+
+    // ---- what is playing ----
+    MediaCard {
+        id: media
+        width: parent.width
+        visible: available
+        active: root.shown
+    }
+
+    Rule {
+        visible: media.available
+    }
 
     // ---- levels and toggles ----
     Column {
