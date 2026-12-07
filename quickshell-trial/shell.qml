@@ -28,6 +28,8 @@ ShellRoot {
 
     Toasts {}
 
+    Osd {}
+
     IpcHandler {
         target: "notifications"
 

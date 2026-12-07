@@ -11,6 +11,8 @@ Singleton {
 
     signal themePickerRequested()
     signal batteryRequested()
+    // the system panel with its volume and brightness sliders is showing
+    property bool levelsOpen: false
 
     readonly property var conf: Waybar.cfg["hyprland/workspaces"] ?? {}
 

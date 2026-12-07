@@ -79,6 +79,7 @@ BarPopup {
     }
 
     panelWidth: 400
+    onShownChanged: Desk.levelsOpen = shown
     onOpening: {
         armed = "";
         loader.running = true;
