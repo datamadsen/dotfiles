@@ -11,6 +11,7 @@ Singleton {
 
     signal themePickerRequested()
     signal batteryRequested()
+    signal clipboardRequested()
     // the system panel with its volume and brightness sliders is showing
     property bool levelsOpen: false
 

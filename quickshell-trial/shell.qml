@@ -70,6 +70,8 @@ ShellRoot {
 
     ThemePicker {}
 
+    Clipboard {}
+
     Variants {
         model: Quickshell.screens
 

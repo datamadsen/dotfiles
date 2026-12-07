@@ -324,7 +324,7 @@ hl.bind("ALT + Escape",      switch_end("cancel"))
 -- the trial panels animate themselves
 hl.layer_rule({ name = "quickshell-trial", match = { namespace = "^quickshell:" }, no_anim = true })
 -- trial: what is behind the launcher and the theme gallery goes out of focus
-hl.layer_rule({ name = "quickshell-trial-blur", match = { namespace = "^quickshell:(launcher|themes)$" }, blur = true })
+hl.layer_rule({ name = "quickshell-trial-blur", match = { namespace = "^quickshell:(launcher|themes|clipboard)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES
@@ -616,7 +616,7 @@ hl.bind("SUPER + space", hl.dsp.exec_cmd(QS .. "launcher toggle || " ..
   'pkill wofi || wofi --show drun --style="$HOME/.config/farv/current/wofi-search.css"'))
 
 -- Clipboard history
-hl.bind("SUPER + v", hl.dsp.exec_cmd("~/.local/bin/clipboard-manager"))
+hl.bind("SUPER + v", hl.dsp.exec_cmd(QS .. "clipboard toggle || ~/.local/bin/clipboard-manager"))
 
 -- Aesthetics
 hl.bind("SUPER + SHIFT + space", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))

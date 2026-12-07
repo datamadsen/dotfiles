@@ -69,6 +69,13 @@ PanelWindow {
             keywords: "theme wallpaper background colours colors farv appearance",
             glyph: String.fromCodePoint(0xF03D8),
             run: () => Desk.themePickerRequested()
+        },
+        {
+            name: "Clipboard",
+            detail: "Clipboard history",
+            keywords: "clipboard history copy paste cliphist",
+            glyph: String.fromCodePoint(0xF014C),
+            run: () => Desk.clipboardRequested()
         }
     ]
 
