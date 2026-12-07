@@ -16,6 +16,14 @@ Singleton {
     // Stand-in for Pango's alpha='50%' spans in the tooltips.
     readonly property color dim: Qt.rgba((base.r + text.r) / 2, (base.g + text.g) / 2, (base.b + text.b) / 2, 1)
 
+    readonly property bool dark: 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b < 0.5
+    // Popups and panels float above windows that share the base colour, so
+    // they are a shade lighter than it: towards the text colour on dark themes,
+    // towards white on light ones.
+    readonly property color raised: dark
+        ? Qt.rgba(base.r + (text.r - base.r) * 0.06, base.g + (text.g - base.g) * 0.06, base.b + (text.b - base.b) * 0.06, 1)
+        : Qt.rgba(base.r + (1 - base.r) * 0.5, base.g + (1 - base.g) * 0.5, base.b + (1 - base.b) * 0.5, 1)
+
     // the real file behind the wallpaper link, so images reload when it changes
     property string wallpaper: ""
     property string palette: ""

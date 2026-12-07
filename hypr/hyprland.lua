@@ -150,8 +150,8 @@ hl.config({
 
     blur = {
       enabled = true,
-      size = 3,
-      passes = 1,
+      size = 5,
+      passes = 3, -- strong enough that what is behind a panel reads as out of focus
 
       vibrancy = 0.1696,
       special = true, -- blur what is behind the scratch workspace
@@ -323,6 +323,8 @@ hl.bind("ALT + Alt_L",       switch_end("commit"), { release = true, transparent
 hl.bind("ALT + Escape",      switch_end("cancel"))
 -- the trial panels animate themselves
 hl.layer_rule({ name = "quickshell-trial", match = { namespace = "^quickshell:" }, no_anim = true })
+-- trial: what is behind the launcher and the theme gallery goes out of focus
+hl.layer_rule({ name = "quickshell-trial-blur", match = { namespace = "^quickshell:(launcher|themes)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES

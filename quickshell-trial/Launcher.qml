@@ -290,13 +290,17 @@ PanelWindow {
         anchors.centerIn: parent
         width: 1040
         height: 580
-        color: Theme.base
+        color: Theme.raised
         border.color: Theme.border
         border.width: 1
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : 0.97
         Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+        Shadow {
+            depth: 3
+        }
 
         MouseArea {
             anchors.fill: parent   // clicks inside the box do not close it
@@ -528,6 +532,11 @@ PanelWindow {
                     color: Qt.darker(Theme.base, 1.3)
                     border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
                     border.width: 1
+
+                    // the live window floats over the pane
+                    Shadow {
+                        depth: 1.5
+                    }
 
                     ScreencopyView {
                         anchors.fill: parent

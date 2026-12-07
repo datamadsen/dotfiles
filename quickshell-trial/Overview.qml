@@ -196,6 +196,12 @@ PanelWindow {
                     }
                 }
 
+                // each workspace is a card over the backdrop; the selected one comes forward
+                Shadow {
+                    anchors.fill: mini
+                    depth: cell.current ? 3 : 1.4
+                }
+
                 Miniature {
                     id: mini
 

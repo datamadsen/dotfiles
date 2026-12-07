@@ -66,10 +66,15 @@ PopupWindow {
     }
 
     anchor.window: bar
-    anchor.rect.x: switcher.x
-    anchor.rect.y: bar.height + 4
-    implicitWidth: box.width
-    implicitHeight: box.height
+    // Room around the panel for its shadow (see CalendarPopup for why not above);
+    // on the left only as far as the screen edge, where the popup's corner must stay.
+    readonly property int room: shadow.reach
+    readonly property int roomLeft: Math.min(room, Math.max(0, switcher.x))
+    anchor.rect.x: switcher.x - roomLeft
+    anchor.rect.y: bar.height
+    implicitWidth: box.width + roomLeft + room
+    implicitHeight: box.height + 4 + room
+    mask: Region { item: box }
     color: "transparent"
     visible: shown || box.opacity > 0
 
@@ -96,9 +101,11 @@ PopupWindow {
     Rectangle {
         id: box
 
+        x: root.roomLeft
+        y: 4
         width: root.miniWidth + 2 * root.pad
         height: root.pad + root.miniHeight + caption.height
-        color: Theme.base
+        color: Theme.raised
         border.color: Theme.border
         border.width: 1
         opacity: root.shown ? 1 : 0
@@ -110,6 +117,11 @@ PopupWindow {
 
         HoverHandler {
             onHoveredChanged: hovered ? hideDelay.stop() : root.release()
+        }
+
+        Shadow {
+            id: shadow
+            depth: 2
         }
 
         // ties the popup to the icon being peeked

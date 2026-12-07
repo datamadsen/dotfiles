@@ -169,7 +169,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: root.cols * root.cardWidth + (root.cols - 1) * root.gap + 2 * root.pad
         height: 62 + root.pad + grid.height + 20 + strip.height + root.pad
-        color: Theme.base
+        color: Theme.raised
         border.color: Theme.border
         border.width: 1
         opacity: root.open ? 1 : 0
@@ -177,6 +177,10 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 300 } }
+
+        Shadow {
+            depth: 3
+        }
 
         MouseArea {
             anchors.fill: parent   // clicks inside the box do not close it
@@ -297,6 +301,12 @@ PanelWindow {
 
                     width: root.cardWidth
                     height: root.cardHeight + 30
+
+                    // each card sits a little above the panel, the selected one higher
+                    Shadow {
+                        anchors.fill: desk
+                        depth: card.selected ? 1.4 : 0.5
+                    }
 
                     // a small desktop in the theme's own colours
                     Rectangle {

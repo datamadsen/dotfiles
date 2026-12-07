@@ -34,9 +34,12 @@ PopupWindow {
 
     anchor.window: bar
     anchor.rect.x: target ? target.mapToItem(null, target.width / 2, 0).x - implicitWidth / 2 : 0
-    anchor.rect.y: bar.height + 4
-    implicitWidth: box.implicitWidth
-    implicitHeight: box.implicitHeight
+    // Room around the panel for its shadow (see CalendarPopup for why not above).
+    readonly property int room: shadow.reach
+    anchor.rect.y: bar.height
+    implicitWidth: box.implicitWidth + 2 * room
+    implicitHeight: box.implicitHeight + 4 + room
+    mask: Region { item: box }
     color: "transparent"
     visible: body !== "" && (shown || box.opacity > 0)
 
@@ -48,13 +51,20 @@ PopupWindow {
 
     Rectangle {
         id: box
+        x: root.room
+        y: 4
         implicitWidth: label.implicitWidth + 24
         implicitHeight: label.implicitHeight + 20
-        color: Theme.base
+        color: Theme.raised
         border.color: Theme.border
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
+
+        Shadow {
+            id: shadow
+            depth: 1
+        }
 
         Text {
             id: label

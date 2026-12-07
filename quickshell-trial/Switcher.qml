@@ -59,8 +59,11 @@ PanelWindow {
     screen: Desk.screen
     visible: shown || box.opacity > 0
     color: "transparent"
-    implicitWidth: box.width
-    implicitHeight: box.height
+    // room around the panel for its shadow
+    readonly property int room: shadow.reach
+    implicitWidth: box.width + 2 * room
+    implicitHeight: box.height + 2 * room
+    mask: Region { item: box }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell:switcher"
@@ -98,13 +101,20 @@ PanelWindow {
     Rectangle {
         id: box
 
+        x: root.room
+        y: root.room
         width: cards.width + 2 * root.pad
         height: cards.height + 2 * root.pad - 6
-        color: Theme.base
+        color: Theme.raised
         border.color: Theme.border
         border.width: 1
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 90 } }
+
+        Shadow {
+            id: shadow
+            depth: 3
+        }
 
         Row {
             id: cards
@@ -127,6 +137,11 @@ PanelWindow {
                         width: Math.round(root.cardHeight * root.aspect(card.modelData))
                         height: Math.round(root.cardHeight)
 
+                        // the selected window comes forward
+                        Shadow {
+                            depth: card.current ? 1.6 : 0.5
+                        }
+
                         Rectangle {
                             anchors.fill: parent
                             color: Qt.darker(Theme.base, 1.3)
@@ -145,7 +160,7 @@ PanelWindow {
                         // the windows not selected sit back a little
                         Rectangle {
                             anchors.fill: parent
-                            color: Theme.base
+                            color: Theme.raised
                             opacity: card.current ? 0 : 0.3
                             Behavior on opacity { NumberAnimation { duration: 100 } }
                         }

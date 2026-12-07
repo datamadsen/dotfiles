@@ -57,10 +57,14 @@ PopupWindow {
     }
 
     anchor.window: bar
-    anchor.rect.x: bar.width - implicitWidth - 8
-    anchor.rect.y: bar.height + 4
-    implicitWidth: box.width
-    implicitHeight: box.height
+    // Room around the panel for its shadow (see CalendarPopup for why not above).
+    readonly property int room: shadow.reach
+    anchor.rect.x: bar.width - box.width - 8 - room
+    anchor.rect.y: bar.height
+    anchor.adjustment: PopupAdjustment.None   // the shadow's margin may run off the screen edge
+    implicitWidth: box.width + 2 * room
+    implicitHeight: box.height + 4 + room
+    mask: Region { item: box }
     color: "transparent"
     visible: shown || box.opacity > 0
 
@@ -100,9 +104,11 @@ PopupWindow {
     Rectangle {
         id: box
 
+        x: root.room
+        y: 4
         width: 392
         height: content.height + 2 * root.pad
-        color: Theme.base
+        color: Theme.raised
         border.color: Theme.border
         border.width: 1
         opacity: root.shown ? 1 : 0
@@ -115,6 +121,11 @@ PopupWindow {
 
         focus: true
         Keys.onEscapePressed: root.close()
+
+        Shadow {
+            id: shadow
+            depth: 2
+        }
 
         Column {
             id: content
