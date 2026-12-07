@@ -73,6 +73,7 @@ ShellRoot {
     Clipboard {}
 
     Emoji {}
+    Screenshot {}
 
     Lock {}
 

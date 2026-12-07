@@ -625,8 +625,11 @@ hl.bind("SUPER + SHIFT + space", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
 hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle || swaync-client --toggle-panel"))
 
 -- Screenshots
-hl.bind("Print", hl.dsp.exec_cmd("grimblast save area - | satty -f -"))
-hl.bind("SUPER + Print", hl.dsp.exec_cmd("grimblast save area - | satty -f - --copy-command /home/tmadsen/.local/bin/screenshot-base64-html"))
+-- Quickshell's screenshot tool, or without it grimblast: Print copies and
+-- saves, with Shift it opens the editor, with Super the editor copies HTML.
+hl.bind("Print", hl.dsp.exec_cmd(QS .. "screenshot take || grimblast save area - | satty -f -"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(QS .. "screenshot edit || grimblast save area - | satty -f -"))
+hl.bind("SUPER + Print", hl.dsp.exec_cmd(QS .. "screenshot html || grimblast save area - | satty -f - --copy-command /home/tmadsen/.local/bin/screenshot-base64-html"))
 
 -- Smiley menu
 hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle || ~/.local/bin/smiley-menu"))

@@ -13,6 +13,7 @@ Singleton {
     signal batteryRequested()
     signal clipboardRequested()
     signal emojiRequested()
+    signal screenshotRequested()
     // the system panel with its volume and brightness sliders is showing
     property bool levelsOpen: false
 

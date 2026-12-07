@@ -83,6 +83,13 @@ PanelWindow {
             keywords: "emoji smiley emoticon symbols",
             glyph: String.fromCodePoint(0xF01F5),
             run: () => Desk.emojiRequested()
+        },
+        {
+            name: "Screenshot",
+            detail: "A region, a window or the screen",
+            keywords: "screenshot capture grab snip picture print screen",
+            glyph: String.fromCodePoint(0xF0100),
+            run: () => Desk.screenshotRequested()
         }
     ].concat(Style.available.map(style => ({
         name: "Style: " + style,
