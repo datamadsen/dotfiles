@@ -84,6 +84,8 @@ ShellRoot {
 
     Overview {}
 
+    ShowDesktop {}
+
     Launcher {}
 
     ThemePicker {}

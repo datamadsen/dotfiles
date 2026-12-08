@@ -316,6 +316,26 @@ scratch_gesture("down", true)
 scratch_gesture("up", false)
 hl.gesture({ fingers = 3, direction = "up", mods = "SUPER", scale = 1.5, action = "fullscreen" })
 
+-- Four fingers spread apart push the windows aside to show the desktop
+-- (quickshell/ShowDesktop.qml); pinched together they come back.
+local function desktop_gesture(direction, what)
+  hl.gesture({
+    fingers = 4,
+    direction = direction,
+    action = {
+      start  = function() end,
+      update = function() end,
+      finish = function(e)
+        if not e.cancelled then hl.exec_cmd(QS .. "desktop " .. what) end
+      end,
+    },
+  })
+end
+-- Hyprland names the two the other way round from what the fingers do:
+-- its "pinchin" is the fingers moving apart
+desktop_gesture("pinchin", "open")
+desktop_gesture("pinchout", "close")
+
 -- QUICKSHELL TRIAL: Alt-Tab. Hyprland sees the keys and tells the switcher
 -- what to do; letting go of Alt picks the highlighted window.
 local switching = false
