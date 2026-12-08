@@ -39,12 +39,12 @@ case "$1" in
         # Toggle behavior (original)
         if [ "$current_state" = "true" ]; then
             new_state="false"
-            notify-send -e -u normal "Trackpad" "Disabled" -t 2000
+            notify-send -e -u normal -t 800 -h string:x-canonical-private-synchronous:trackpad "Trackpad" "Disabled"
             hyprctl cursorpos > "$CURSOR_POS_FILE"
             move_cursor 10000 10000
         else
             new_state="true"
-            notify-send -e -u normal "Trackpad" "Enabled" -t 2000
+            notify-send -e -u normal -t 800 -h string:x-canonical-private-synchronous:trackpad "Trackpad" "Enabled"
             if [ -f "$CURSOR_POS_FILE" ]; then
                 saved_pos=$(cat "$CURSOR_POS_FILE" | tr -d ',' | awk '{print $1, $2}')
                 move_cursor $saved_pos

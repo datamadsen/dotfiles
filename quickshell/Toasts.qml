@@ -58,8 +58,9 @@ PanelWindow {
                 }
 
                 Timer {
-                    // the sender's own wish within reason, else six seconds
-                    interval: card.note && card.note.expireTimeout > 0 ? Math.min(15000, Math.max(2500, card.note.expireTimeout * 1000)) : 6000
+                    // the sender's own wish (in milliseconds) within reason: a
+                    // passing note of a key press may be short; else six seconds
+                    interval: card.note && card.note.expireTimeout > 0 ? Math.min(15000, Math.max(700, card.note.expireTimeout)) : 6000
                     running: !card.critical && !card.hovered
                     onTriggered: {
                         const note = card.note;
