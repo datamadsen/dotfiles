@@ -20,6 +20,7 @@ PanelWindow {
     property var counts: ({})     // launches per app id, kept between sessions
     property var pending: null    // what to do once the panel has gone
     property var media: []        // the Plex library: what plex.py sync last found
+    property var deck: []         // and what there is to continue watching
 
     readonly property string terminal: "ghostty"
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
@@ -85,6 +86,14 @@ PanelWindow {
             keywords: "apps software packages programs install remove uninstall pacman yay aur store shop discover",
             glyph: String.fromCodePoint(0xF049A),
             run: () => Desk.storeRequested()
+        },
+        {
+            name: "Continue watching",
+            detail: "What is begun or next up in Plex",
+            keywords: "continue watching resume plex tv show film movie on deck next episode",
+            glyph: String.fromCodePoint(0xF040A),
+            fill: "continue ",   // typed for you: the list of them
+            needs: "deck"
         },
         {
             name: "Clipboard",
@@ -194,10 +203,33 @@ PanelWindow {
         }
 
         // things the shell itself can do
+        // what there is to go on with in Plex, for "continue" (or "resume"),
+        // with more typed after it to narrow them down; the one watched last first
+        const going = q.match(/^(continue|resume)\b\s*(.*)$/);
+        if (going) {
+            deck.forEach((d, i) => {
+                if (going[2] !== "" && match(going[2], d.title) < 60)
+                    return;
+                items.push({
+                    entry: null,
+                    name: d.title,
+                    detail: d.detail + (d.episode ? " \u00b7 " + d.episode : ""),
+                    summary: d.summary,
+                    poster: d.poster,
+                    wins: [],
+                    glyph: String.fromCodePoint(0xF040A),
+                    run: () => Quickshell.execDetached([Quickshell.shellPath("plex.py"), "open", d.key]),
+                    rank: 1000 - i
+                });
+            });
+        }
+
         for (const action of actions) {
+            if (action.needs === "deck" && (deck.length === 0 || going))
+                continue;
             const score = q === "" ? 1 : Math.max(match(q, action.name), 0.6 * match(q, action.keywords));
             if (score >= 25 || q === "")
-                items.push({ entry: null, name: action.name, detail: action.detail, wins: [], glyph: action.glyph, run: action.run, rank: score });
+                items.push({ entry: null, name: action.name, detail: action.detail, wins: [], glyph: action.glyph, run: action.run, fill: action.fill, rank: score });
         }
 
         // The shows and films of the Plex server: only when something is
@@ -276,6 +308,12 @@ PanelWindow {
         if (item.calc) {
             Quickshell.execDetached(["wl-copy", item.name]);
             close();
+        } else if (item.fill) {
+            // stays open, with that typed
+            input.text = item.fill;
+            query = item.fill;
+            index = 0;
+            winIndex = 0;
         } else if (item.run) {
             leaveThen(item.run);
         } else if (item.wins.length && !(fresh && item.entry)) {
@@ -343,7 +381,9 @@ PanelWindow {
         onFileChanged: reload()
         onLoaded: {
             try {
-                root.media = JSON.parse(text()).items ?? [];
+                const library = JSON.parse(text());
+                root.media = library.items ?? [];
+                root.deck = library.deck ?? [];
             } catch (e) {}
         }
     }
@@ -760,6 +800,8 @@ PanelWindow {
                             return "";
                         if (item.poster !== undefined)
                             return "enter  open in Plex     " + item.detail;
+                        if (item.fill)
+                            return "enter  list them";
                         if (item.run)
                             return "enter  open";
                         if (item.calc)

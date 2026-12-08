@@ -3,9 +3,10 @@
 of the Plex server, so that typing a title finds it and Enter opens it in the
 Plex app.
 
-plex.py sync [--force]   fetch the library and the posters into
+plex.py sync [--force]   fetch the library, what there is to continue
+                         watching, and the posters into
                          ~/.cache/quickshell-plex (library.json, posters/);
-                         skipped when that is less than ten minutes old
+                         skipped when that is less than a minute old
 plex.py open KEY         open that show or film in the Plex app window
 
 The server is asked with a token, kept outside the dotfiles and never written
@@ -32,7 +33,7 @@ CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "quickshell-
 LIBRARY = CACHE / "library.json"
 POSTERS = CACHE / "posters"
 SERVER = "https://plex.tail974f0d.ts.net"
-FRESH = 10 * 60
+FRESH = 60
 
 
 def server():
@@ -58,11 +59,14 @@ def ask(path, raw=False):
 
 def poster(item):
     """Fetch an item's poster, scaled down by the server; the path, or "" when there is none."""
-    thumb = item.get("thumb")
+    # an episode has a still of its own: the poster is its show's
+    key, thumb = item["ratingKey"], item.get("thumb")
+    if item["type"] == "episode":
+        key, thumb = item.get("grandparentRatingKey", key), item.get("grandparentThumb") or thumb
     if not thumb:
         return ""
     # the thumb's address changes when the picture does, so it names the file
-    path = POSTERS / (item["ratingKey"] + "-" + thumb.rsplit("/", 1)[-1] + ".jpg")
+    path = POSTERS / (key + "-" + thumb.rsplit("/", 1)[-1] + ".jpg")
     if not path.exists():
         try:
             query = urllib.parse.urlencode({"width": 400, "height": 600, "minSize": 1, "url": thumb})
@@ -86,6 +90,23 @@ def describe(item):
     return " · ".join(p for p in parts if p)
 
 
+def minutes(ms):
+    m = round(ms / 60000)
+    return "%d min" % m if m < 60 else "%d h %02d" % divmod(m, 60)
+
+
+def resume(item):
+    """What stands beside something to go on with: which episode, and how far in."""
+    parts = []
+    if item["type"] == "episode":
+        parts.append("S%s E%s" % (item.get("parentIndex", "?"), item.get("index", "?")))
+    if item.get("viewOffset") and item.get("duration"):
+        parts.append("%s left" % minutes(item["duration"] - item["viewOffset"]))
+    else:
+        parts.append("next up")
+    return " \u00b7 ".join(parts)
+
+
 def sync(force):
     if not token():
         return
@@ -97,8 +118,11 @@ def sync(force):
     for section in ask("/library/sections").get("Directory", []):
         if section["type"] in ("show", "movie"):
             found += ask("/library/sections/%s/all" % section["key"]).get("Metadata", [])
+    # what Plex calls "on deck": begun, or the next episode of a show being watched
+    deck = ask("/library/onDeck").get("Metadata", [])
     with ThreadPoolExecutor(8) as pool:
         posters = list(pool.map(poster, found))
+        deck_posters = list(pool.map(poster, deck))
     items = [{
         "key": item["ratingKey"],
         "title": item["title"],
@@ -108,11 +132,20 @@ def sync(force):
         "poster": picture,
         "seen": item.get("lastViewedAt", 0),
     } for item, picture in zip(found, posters)]
+    going = [{
+        "key": item["ratingKey"],
+        "title": item.get("grandparentTitle") or item["title"],
+        "episode": item["title"] if item["type"] == "episode" else "",
+        "kind": item["type"],
+        "detail": resume(item),
+        "summary": item.get("summary", ""),
+        "poster": picture,
+    } for item, picture in zip(deck, deck_posters)]
     fresh = LIBRARY.with_suffix(".new")
-    fresh.write_text(json.dumps({"machine": machine, "items": items}))
+    fresh.write_text(json.dumps({"machine": machine, "items": items, "deck": going}))
     fresh.replace(LIBRARY)
     # posters of things that are gone, or that have a new picture
-    kept = set(posters)
+    kept = set(posters + deck_posters)
     for old in POSTERS.iterdir():
         if str(old) not in kept:
             old.unlink()
