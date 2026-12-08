@@ -385,7 +385,7 @@ hl.bind("SUPER + Super_L",     peek_end("commit"), { release = true, transparent
 -- the Quickshell panels animate themselves
 hl.layer_rule({ name = "quickshell-panels", match = { namespace = "^quickshell:" }, no_anim = true })
 -- what is behind the launcher and the theme gallery goes out of focus
-hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|wallpapers|clipboard|emoji)$" }, blur = true })
+hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|wallpapers|store|clipboard|emoji)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES
@@ -517,6 +517,16 @@ hl.window_rule({
   name = "claude-workspace",
   match = { class = "^com\\.anthropic\\.Claude$" },
   workspace = "9",
+})
+
+-- Google Drive: a Brave with its own profile and tabs (arch/applications/
+-- Drive.desktop), so documents open beside Drive. It lives on workspace 11:
+-- past the ones with an Alt key, so it is reached from the launcher or the bar.
+hl.window_rule({
+  name = "drive-workspace",
+  match = { class = "^drive$" },
+  workspace = "11",
+  opacity = "1 1",
 })
 
 -- Small TUI info panels (battery info from the power menu, etc.)

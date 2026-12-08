@@ -90,6 +90,7 @@ ShellRoot {
 
     ThemePicker {}
     WallpaperPicker {}
+    Store {}
 
     Clipboard {}
 

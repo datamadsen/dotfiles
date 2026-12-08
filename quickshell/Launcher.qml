@@ -78,6 +78,13 @@ PanelWindow {
             run: () => Desk.wallpaperPickerRequested()
         },
         {
+            name: "App store",
+            detail: "Find, look at and install software",
+            keywords: "apps software packages programs install remove uninstall pacman yay aur store shop discover",
+            glyph: String.fromCodePoint(0xF049A),
+            run: () => Desk.storeRequested()
+        },
+        {
             name: "Clipboard",
             detail: "Clipboard history",
             keywords: "clipboard history copy paste cliphist",

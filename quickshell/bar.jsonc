@@ -32,7 +32,8 @@
       "6": "󰚺",
       "7": "",
       "8": "󰓇",
-      "9": "󱙺"
+      "9": "󱙺",
+      "11": "󰅣"
     },
     // Quickshell only: a workspace shows the icon of the app on it (the window
     // used last there); the icons above are for workspaces with nothing known
@@ -45,6 +46,7 @@
       { "class": "^com\\.fastmail\\.", "icon": "" },
       { "class": "^signal$", "icon": "󰻞" },
       { "class": "^com\\.anthropic\\.claude$", "icon": "󱙺" },
+      { "class": "^drive$", "icon": "󰅣" },
       { "class": "^spotify$", "icon": "󰓇" },
       { "class": "^(org\\.gnome\\.)?nautilus$", "icon": "󰉋" },
       { "class": "^(code|code-oss|codium)", "icon": "󰨞" },
@@ -60,7 +62,8 @@
       "6": "Plex",
       "7": "YouTube",
       "8": "Spotify",
-      "9": "Claude"
+      "9": "Claude",
+      "11": "Drive"
     },
     // none: a workspace is in the bar only while it exists
     "persistent-workspaces": {}
