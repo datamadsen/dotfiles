@@ -78,6 +78,7 @@ ShellRoot {
 
     Emoji {}
     Screenshot {}
+    Swap {}
 
     Lock {}
 
@@ -233,6 +234,7 @@ ShellRoot {
             LayoutPanel {
                 id: layoutPanel
                 bar: bar
+                home: center
             }
 
             BatteryPopup {

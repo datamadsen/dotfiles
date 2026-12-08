@@ -90,6 +90,20 @@ PanelWindow {
             keywords: "screenshot capture grab snip picture print screen",
             glyph: String.fromCodePoint(0xF0100),
             run: () => Desk.screenshotRequested()
+        },
+        {
+            name: "Arrange windows",
+            detail: "Tiles, main + stack, columns\u2026 with keys for each",
+            keywords: "arrange layout tiling tile windows main stack master columns swap flip rotate",
+            glyph: String.fromCodePoint(0xF0570),
+            run: () => Layouts.panelRequested()
+        },
+        {
+            name: "Swap windows",
+            detail: "Number the windows and swap two of them",
+            keywords: "swap exchange move windows numbers places",
+            glyph: String.fromCodePoint(0xF04E1),
+            run: () => Desk.swapRequested()
         }
     ].concat(Style.available.map(style => ({
         name: "Style: " + style,

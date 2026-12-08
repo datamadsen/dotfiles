@@ -265,6 +265,24 @@ end
 -- and are driven over IPC.
 local QS = "quickshell ipc -p ~/dotfiles/quickshell call "
 
+-- Keys for the bar's layout panel (hover the window title). The panel enters
+-- this submap when it shows and leaves it when it goes, so the keys are only
+-- taken from the window while the panel is there. Escape is the way out
+-- should the bar ever go without saying so.
+hl.define_submap("arrange", function()
+  hl.bind("F",             hl.dsp.exec_cmd(QS .. "layout flip"))    -- mirror the arrangement
+  hl.bind("R",             hl.dsp.exec_cmd(QS .. "layout cycle"))   -- every window one place on
+  hl.bind("S",             hl.dsp.exec_cmd(QS .. "swap toggle"))    -- swap mode; the panel steps aside
+  hl.bind("SHIFT + slash", hl.dsp.exec_cmd(QS .. "layout keys"))    -- "?": list the keys
+  for i, key in ipairs({ "tiles", "main", "top", "centre", "columns", "single" }) do
+    hl.bind(tostring(i),   hl.dsp.exec_cmd(QS .. "layout set " .. key))  -- the arrangements, as numbered in the panel
+  end
+  hl.bind("Escape", function()                                      -- closes a panel that was opened to stay
+    hl.exec_cmd(QS .. "layout close")
+    hl.dispatch(hl.dsp.submap("reset"))
+  end)
+end)
+
 local function overview_open()
   for _, layer in ipairs(hl.get_layers()) do
     if layer.namespace == "quickshell:overview" then return true end
@@ -572,6 +590,8 @@ hl.bind("SUPER + P",         hl.dsp.window.pseudo())       -- dwindle
 
 -- Rotate the active window through the layout: swap it with the next/previous window
 -- (SUPER+SHIFT+arrows still swap with a neighbour in a direction)
+-- Swap mode: the windows get numbers; press two and they change places
+hl.bind("SUPER + A",         hl.dsp.exec_cmd(QS .. "swap toggle"))
 hl.bind("SUPER + R",         hl.dsp.window.swap({ next = true }))
 hl.bind("SUPER + SHIFT + R", hl.dsp.window.swap({ prev = true }))
 
