@@ -23,7 +23,7 @@ BarPopup {
         main: [["Flip", "flip", "F"], ["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
         top: [["Flip", "flip", "F"], ["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
         centre: [["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
-        columns: [["Narrower", "colresize -conf"], ["Wider", "colresize +conf"], ["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
+        columns: [["Narrower", "colresize -conf", "\u2212"], ["Wider", "colresize +conf", "+"], ["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
         single: [["Previous", "cycleprev"], ["Next", "cyclenext"]]
     })
     readonly property bool hasMain: Layouts.hasMain(current)
@@ -390,7 +390,7 @@ BarPopup {
 
         Row {
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+            spacing: 4
 
             Repeater {
                 model: root.extras[root.current] ?? []
@@ -401,7 +401,7 @@ BarPopup {
                     required property var modelData
                     readonly property bool able: root.count > 1
 
-                    width: chipText.implicitWidth + 24
+                    width: chipText.implicitWidth + 20
                     height: 28
                     radius: Style.pill(height)
                     color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, able && chipArea.pressed ? 0.22 : able && chipArea.containsMouse ? 0.14 : 0.07)
@@ -411,7 +411,7 @@ BarPopup {
                     Row {
                         id: chipText
                         anchors.centerIn: parent
-                        spacing: 7
+                        spacing: 6
 
                         Text {
                             visible: text !== ""
@@ -447,7 +447,7 @@ BarPopup {
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: keysText.implicitWidth + 24
+            width: keysText.implicitWidth + 20
             height: 28
             radius: Style.pill(height)
             color: root.showKeys ? Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
@@ -457,7 +457,7 @@ BarPopup {
             Row {
                 id: keysText
                 anchors.centerIn: parent
-                spacing: 7
+                spacing: 6
 
                 Text {
                     text: "?"

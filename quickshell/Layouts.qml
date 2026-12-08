@@ -75,7 +75,9 @@ Singleton {
         // a workspace that is "master" already takes a new orientation only as a message
         const turn = side && Hyprland.focusedWorkspace?.id === ws
             ? "; hyprctl dispatch 'hl.dsp.layout(\"orientation" + side + "\")'" : "";
-        Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2\"; hyprctl eval \"$3\"" + turn, "layouts", lines, file, rule]);
+        // the three-finger swipe suits itself to the layout (arrange_swipe in hyprland.lua)
+        const swipe = "; hyprctl eval 'if arrange_swipe then arrange_swipe() end'";
+        Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"$2\"; hyprctl eval \"$3\"" + turn + swipe, "layouts", lines, file, rule]);
     }
 
     // The arrangement in use, mirrored. The ones with a main window move it to

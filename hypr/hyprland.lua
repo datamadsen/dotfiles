@@ -248,7 +248,54 @@ hl.config({
 -- GESTURES
 -- ================================
 
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+-- Three fingers sideways go to the next workspace, the picture following the
+-- fingers. On a workspace laid out in columns ("scrolling") they go along the
+-- columns first, one per swipe, and on to the next workspace only from the
+-- last column. Hyprland's own workspace swipe cannot be asked to wait for
+-- that, so the gesture is changed for the other whenever the workspace is.
+local function column_swipe()
+  local travel = 0
+  return {
+    start  = function() travel = 0 end,
+    update = function(e) travel = travel + e.delta.x end,
+    finish = function(e)
+      if e.cancelled or math.abs(travel) < 60 then return end -- too short, ignore
+      -- fingers to the left bring on what is to the right
+      local right = travel < 0
+      local win, ws = hl.get_active_window(), hl.get_active_workspace()
+      local further = false
+      if win and ws and not win.floating then
+        for _, other in ipairs(ws:get_windows()) do
+          if not other.floating
+            and ((right and other.at.x > win.at.x + 5) or (not right and other.at.x < win.at.x - 5)) then
+            further = true
+          end
+        end
+      end
+      if further then
+        hl.dispatch(hl.dsp.focus({ direction = right and "right" or "left" }))
+      else
+        hl.dispatch(hl.dsp.focus({ workspace = right and "r+1" or "r-1" }))
+      end
+    end,
+  }
+end
+
+local swipe_is_columns = nil
+-- (global: the bar calls it when it changes a workspace's layout)
+function arrange_swipe()
+  local ws = hl.get_active_workspace()
+  local columns = ws ~= nil and ws.tiled_layout == "scrolling"
+  if columns == swipe_is_columns then return end
+  if swipe_is_columns ~= nil then
+    hl.gesture({ fingers = 3, direction = "horizontal", action = "unset" })
+  end
+  swipe_is_columns = columns
+  hl.gesture({ fingers = 3, direction = "horizontal", action = columns and column_swipe() or "workspace" })
+end
+arrange_swipe()
+hl.on("workspace.active", arrange_swipe)
+hl.on("monitor.focused", arrange_swipe)
 hl.gesture({ fingers = 3, direction = "down", mods = "ALT", action = "close" })
 -- Scratch (special) workspace: three-finger swipe down pulls it in, swipe up
 -- puts it away. Lua callbacks instead of the native "special" action because
@@ -274,6 +321,18 @@ hl.define_submap("arrange", function()
   hl.bind("R",             hl.dsp.exec_cmd(QS .. "layout cycle"))   -- every window one place on
   hl.bind("S",             hl.dsp.exec_cmd(QS .. "swap toggle"))    -- swap mode; the panel steps aside
   hl.bind("SHIFT + slash", hl.dsp.exec_cmd(QS .. "layout keys"))    -- "?": list the keys
+  -- "-" and "+" (the key with "=", shifted or not): the column narrower or wider, where there are columns
+  local function column(change)
+    return function()
+      local ws = hl.get_active_workspace()
+      if ws and ws.tiled_layout == "scrolling" then
+        hl.dispatch(hl.dsp.layout("colresize " .. change))
+      end
+    end
+  end
+  hl.bind("minus",         column("-conf"))
+  hl.bind("equal",         column("+conf"))
+  hl.bind("SHIFT + equal", column("+conf"))
   for i, key in ipairs({ "tiles", "main", "top", "centre", "columns", "single" }) do
     hl.bind(tostring(i),   hl.dsp.exec_cmd(QS .. "layout set " .. key))  -- the arrangements, as numbered in the panel
   end
