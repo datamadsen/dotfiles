@@ -46,8 +46,31 @@ Singleton {
         return known.concat(rest);
     }
 
+    // "app-icons" from bar.jsonc, with the patterns ready to test
+    readonly property var appIcons: (conf["app-icons"] ?? []).map(a => ({
+        match: new RegExp(a.class, "i"), icon: a.icon, scale: a.scale ?? 1
+    }))
+
+    // What stands for a workspace: the app used last on it, if it is one we
+    // have an icon for, else the icon given to the number in bar.jsonc.
+    function workspaceApp(id) {
+        for (const win of windows) {
+            if (win.workspace?.id !== id)
+                continue;
+            const cls = win.wayland?.appId ?? win.lastIpcObject.class ?? "";
+            const app = appIcons.find(a => a.match.test(cls));
+            if (app)
+                return app;
+        }
+        return null;
+    }
+
     function workspaceIcon(id) {
-        return conf["format-icons"]?.[id] ?? "";
+        return workspaceApp(id)?.icon ?? conf["format-icons"]?.[id] ?? conf["format-icons"]?.default ?? "";
+    }
+
+    function workspaceIconScale(id) {
+        return workspaceApp(id)?.scale ?? 1;
     }
 
     function workspaceName(id) {

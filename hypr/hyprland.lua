@@ -337,6 +337,31 @@ hl.bind("ALT + SHIFT + Tab", switch("prev"))
 -- transparent: without it, the Tab bind firing first shadows this release bind
 hl.bind("ALT + Alt_L",       switch_end("commit"), { release = true, transparent = true, ignore_mods = true })
 hl.bind("ALT + Escape",      switch_end("cancel"))
+
+-- Super-Tab: through the workspaces, in the bar's live peek. Each Tab moves
+-- the peek one workspace on (with Shift: back); letting go of Super goes to
+-- the one shown, Escape stays put.
+local peeking = false
+local function peek(step)
+  return function()
+    peeking = true
+    hl.exec_cmd(QS .. "peek " .. step)
+  end
+end
+local function peek_end(how, otherwise)
+  return function()
+    if peeking then
+      peeking = false
+      hl.exec_cmd(QS .. "peek " .. how)
+    elseif otherwise then
+      hl.exec_cmd(otherwise)
+    end
+  end
+end
+hl.bind("SUPER + Tab",         peek("next"))
+hl.bind("SUPER + SHIFT + Tab", peek("prev"))
+hl.bind("SUPER + Super_L",     peek_end("commit"), { release = true, transparent = true, ignore_mods = true })
+
 -- the Quickshell panels animate themselves
 hl.layer_rule({ name = "quickshell-panels", match = { namespace = "^quickshell:" }, no_anim = true })
 -- what is behind the launcher and the theme gallery goes out of focus
@@ -433,7 +458,7 @@ hl.window_rule({
 })
 
 -- Plex (the Brave --app window from arch/applications/Plex.desktop) lives on
--- its own workspace. Workspace 6 is not persistent in the bar, so it only shows
+-- its own workspace. Workspaces are in the bar only while they exist, so it shows
 -- up there (with a Plex icon) while Plex is open.
 hl.window_rule({
   name = "plex-workspace",
@@ -457,6 +482,21 @@ hl.window_rule({
   match = { class = "^[Ss]potify$" },
   workspace = "8",
   opacity = "1 1",
+})
+
+-- Chat lives on workspace 5: Signal and Messenger (the Brave --app window
+-- from arch/applications/Messenger.desktop).
+hl.window_rule({
+  name = "chat-workspace",
+  match = { class = "^([Ss]ignal|Messenger|brave-www\\.facebook\\.com__messages.*)$" },
+  workspace = "5",
+})
+
+-- Claude desktop has workspace 9 to itself.
+hl.window_rule({
+  name = "claude-workspace",
+  match = { class = "^com\\.anthropic\\.Claude$" },
+  workspace = "9",
 })
 
 -- Small TUI info panels (battery info from the power menu, etc.)
@@ -510,6 +550,7 @@ local workspace_autostart = {
   ["2"] = "brave",
   ["4"] = "fastmail",
   ["5"] = "signal-desktop",
+  ["9"] = "claude-desktop",
 }
 
 hl.on("workspace.created", function(ws)
@@ -658,7 +699,7 @@ hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle"))
 -- Power menu
 local power_menu = QS .. "power toggle"
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power_menu), { locked = true })
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd(power_menu))
+hl.bind("SUPER + Escape", peek_end("close", power_menu)) -- Escape during Super-Tab only ends that
 
 -- Lock (through logind, so hypridle locks the same way as on lid close / idle: scripts/lock.sh)
 hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"))

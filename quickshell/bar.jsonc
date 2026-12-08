@@ -32,12 +32,24 @@
       "6": "󰚺",
       "7": "",
       "8": "󰓇",
-      "9": "9"
+      "9": "󱙺"
     },
-    // Quickshell only: glyphs that are drawn larger than their neighbours, evened out
-    "icon-scale": {
-      "6": 0.8
-    },
+    // Quickshell only: a workspace shows the icon of the app on it (the window
+    // used last there); the icons above are for workspaces with nothing known
+    // on them. "scale" evens out glyphs drawn larger than their neighbours.
+    "app-icons": [
+      { "class": "^(com\\.mitchellh\\.ghostty|alacritty|kitty|foot)$", "icon": "" },
+      { "class": "^brave-plex\\.", "icon": "󰚺", "scale": 0.8 },
+      { "class": "^brave-(www\\.)?youtube\\.com__", "icon": "" },
+      { "class": "^(messenger|brave-www\\.facebook\\.com__messages)", "icon": "󰈎" },
+      { "class": "^com\\.fastmail\\.", "icon": "" },
+      { "class": "^signal$", "icon": "󰻞" },
+      { "class": "^com\\.anthropic\\.claude$", "icon": "󱙺" },
+      { "class": "^spotify$", "icon": "󰓇" },
+      { "class": "^(org\\.gnome\\.)?nautilus$", "icon": "󰉋" },
+      { "class": "^(code|code-oss|codium)", "icon": "󰨞" },
+      { "class": "^(brave|firefox|chromium|google-chrome)", "icon": "󰖟" }
+    ],
     "tooltips": {
       "default": "Workspace {name}",
       "1": "Terminal",
@@ -47,15 +59,11 @@
       "5": "Chat",
       "6": "Plex",
       "7": "YouTube",
-      "8": "Spotify"
+      "8": "Spotify",
+      "9": "Claude"
     },
-    "persistent-workspaces": {
-      "1": [],
-      "2": [],
-      "3": [],
-      "4": [],
-      "5": []
-    }
+    // none: a workspace is in the bar only while it exists
+    "persistent-workspaces": {}
   },
   "hyprland/window": {
     "format": "{title}",
