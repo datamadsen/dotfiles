@@ -73,6 +73,7 @@ ShellRoot {
     Launcher {}
 
     ThemePicker {}
+    WallpaperPicker {}
 
     Clipboard {}
 

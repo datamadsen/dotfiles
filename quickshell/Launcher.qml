@@ -71,6 +71,13 @@ PanelWindow {
             run: () => Desk.themePickerRequested()
         },
         {
+            name: "Wallpapers",
+            detail: "Pick a wallpaper from any theme",
+            keywords: "wallpaper background picture image desktop farv",
+            glyph: String.fromCodePoint(0xF02E9),
+            run: () => Desk.wallpaperPickerRequested()
+        },
+        {
             name: "Clipboard",
             detail: "Clipboard history",
             keywords: "clipboard history copy paste cliphist",

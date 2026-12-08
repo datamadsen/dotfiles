@@ -340,7 +340,7 @@ hl.bind("ALT + Escape",      switch_end("cancel"))
 -- the Quickshell panels animate themselves
 hl.layer_rule({ name = "quickshell-panels", match = { namespace = "^quickshell:" }, no_anim = true })
 -- what is behind the launcher and the theme gallery goes out of focus
-hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|clipboard|emoji)$" }, blur = true })
+hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|wallpapers|clipboard|emoji)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES

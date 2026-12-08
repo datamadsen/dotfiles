@@ -10,6 +10,7 @@ Singleton {
     id: root
 
     signal themePickerRequested()
+    signal wallpaperPickerRequested()
     signal batteryRequested()
     signal clipboardRequested()
     signal emojiRequested()
