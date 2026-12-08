@@ -10,6 +10,8 @@ ShellRoot {
     id: shell
 
     signal peekRequested(int ws)   // 0 closes it
+    signal peekStepped(int by)     // Super-Tab: on (1) or back (-1) along the workspaces
+    signal peekCommitted()         // Super let go: to the workspace shown
 
     // quickshell ipc -p <this dir> call peek open 4
     IpcHandler {
@@ -21,6 +23,18 @@ ShellRoot {
 
         function close(): void {
             shell.peekRequested(0);
+        }
+
+        function next(): void {
+            shell.peekStepped(1);
+        }
+
+        function prev(): void {
+            shell.peekStepped(-1);
+        }
+
+        function commit(): void {
+            shell.peekCommitted();
         }
     }
 
@@ -305,6 +319,16 @@ ShellRoot {
                         peekPopup.pin(ws);
                     else
                         peekPopup.close();
+                }
+
+                // from the keyboard: only on the screen that has the focus
+                function onPeekStepped(by) {
+                    if (Hyprland.focusedMonitor === Hyprland.monitorFor(bar.screen))
+                        peekPopup.step(by);
+                }
+
+                function onPeekCommitted() {
+                    peekPopup.commit();
                 }
             }
         }
