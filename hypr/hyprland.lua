@@ -336,6 +336,7 @@ hl.define_submap("arrange", function()
   for i, key in ipairs({ "tiles", "main", "top", "centre", "columns", "single" }) do
     hl.bind(tostring(i),   hl.dsp.exec_cmd(QS .. "layout set " .. key))  -- the arrangements, as numbered in the panel
   end
+  hl.bind("SUPER + bracketright", hl.dsp.exec_cmd(QS .. "layout panel")) -- the key that opened it closes it too
   hl.bind("Escape", function()                                      -- closes a panel that was opened to stay
     hl.exec_cmd(QS .. "layout close")
     hl.dispatch(hl.dsp.submap("reset"))
@@ -787,6 +788,9 @@ hl.bind("SUPER + v", hl.dsp.exec_cmd(QS .. "clipboard toggle"))
 
 -- Notifications
 hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle"))
+
+-- The layout panel under the window title, opened to stay (again to close)
+hl.bind("SUPER + bracketright", hl.dsp.exec_cmd(QS .. "layout panel"))
 
 -- Screenshots
 -- Quickshell's screenshot tool: Print copies and saves, with Shift it opens the editor, with Super the editor copies HTML.

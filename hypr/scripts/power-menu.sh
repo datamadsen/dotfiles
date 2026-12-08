@@ -76,7 +76,7 @@ if $has_battery; then
     add "$("$WB/battery.py" brief 2>/dev/null || echo '󰁹 Battery')"   "setsid -f ghostty --class=TUI.float.info -e bash -c '$WB/battery.py info; read -rsn1'"
 fi
 
-netact=":"; $has_wifi && netact="setsid -f alacritty --class=Impala -e impala"
+netact=":"; $has_wifi && netact="setsid -f ghostty --class=TUI.float -e impala"
 dev=$(ip -j route show default 2>/dev/null | python3 -c 'import json,sys; r=json.load(sys.stdin); print(min(r, key=lambda x: x.get("metric",0))["dev"] if r else "")' 2>/dev/null)
 if [ -z "$dev" ]; then
     add "󰖪 Offline"                "$netact"

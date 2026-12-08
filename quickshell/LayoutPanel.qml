@@ -54,6 +54,7 @@ BarPopup {
         tiles: [["Super J", "Flip split"], ["Super Shift J", "Swap sides"], ["Super P", "Keep the window's own size"]]
     })
     readonly property var commonKeys: [
+        ["Super ]", "This panel"],
         ["Super A", "Swap two windows by their numbers"],
         ["Super (Shift) R", "Swap with the next (previous)"],
         ["Super Shift \u2190\u2191\u2193\u2192", "Swap with the neighbour there"],

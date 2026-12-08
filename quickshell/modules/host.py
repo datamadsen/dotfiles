@@ -34,7 +34,8 @@ UPDATE_INTERVAL = 30 * 60
 DISK_WARN_PCT = 90
 DOTFILES = Path("~/dotfiles").expanduser()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", "~/.cache")).expanduser() / "waybar-host-updates.json"
-TERMINAL = ["alacritty", "-e"]
+# a large floating window (the TUI.float.large rule in hyprland.lua)
+TERMINAL = ["ghostty", "--class=TUI.float.large", "-e"]
 
 
 def dim(s):
