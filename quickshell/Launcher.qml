@@ -124,6 +124,14 @@ PanelWindow {
             run: () => Layouts.panelRequested()
         },
         {
+            name: "Close other apps",
+            detail: "Every window but those of the app in use",   // build() says which and how many
+            keywords: "close quit kill exit all other others apps windows everything clean tidy",
+            glyph: String.fromCodePoint(0xF0156),
+            others: true,
+            run: () => root.others(Desk.windows).forEach(win => Desk.dispatch('hl.dsp.window.close({ window = "address:0x' + win.address.replace(/^0x/, "") + '" })'))
+        },
+        {
             name: "Swap windows",
             detail: "Number the windows and swap two of them",
             keywords: "swap exchange move windows numbers places",
@@ -137,6 +145,13 @@ PanelWindow {
         glyph: String.fromCodePoint(0xF0831),
         run: () => Style.use(style)
     })))
+
+    // The windows of every app but the one in use: the one whose window had
+    // the focus when the launcher opened (the first of wins).
+    function others(wins) {
+        const mine = wins.length ? windowClass(wins[0]) : "";
+        return wins.filter(win => windowClass(win) !== mine);
+    }
 
     function match(q, text) {
         const s = (text ?? "").toLowerCase();
@@ -227,9 +242,18 @@ PanelWindow {
         for (const action of actions) {
             if (action.needs === "deck" && (deck.length === 0 || going))
                 continue;
+            let detail = action.detail;
+            if (action.others) {
+                // only when typed for, and when there is something to close
+                const n = others(wins).length;
+                if (q === "" || n === 0)
+                    continue;
+                const kept = apps.find(entry => windowsOf(entry, wins).includes(wins[0]))?.name ?? windowClass(wins[0]);
+                detail = "Closes " + n + (n === 1 ? " window" : " windows") + ", keeps " + kept;
+            }
             const score = q === "" ? 1 : Math.max(match(q, action.name), 0.6 * match(q, action.keywords));
             if (score >= 25 || q === "")
-                items.push({ entry: null, name: action.name, detail: action.detail, wins: [], glyph: action.glyph, run: action.run, fill: action.fill, rank: score });
+                items.push({ entry: null, name: action.name, detail: detail, wins: [], glyph: action.glyph, run: action.run, fill: action.fill, hint: action.others ? "enter  close them" : "", rank: score });
         }
 
         // The shows and films of the Plex server: only when something is
@@ -800,6 +824,8 @@ PanelWindow {
                             return "";
                         if (item.poster !== undefined)
                             return "enter  open in Plex     " + item.detail;
+                        if (item.hint)
+                            return item.hint;
                         if (item.fill)
                             return "enter  list them";
                         if (item.run)
