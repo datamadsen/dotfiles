@@ -714,6 +714,7 @@ pcall(function()
   state:close()
   if off then
     hl.device({ name = "uniw0001:00-093a:0255-touchpad", enabled = false })
+    hl.config({ cursor = { invisible = true, no_warps = true } }) -- and no pointer either
   end
 end)
 hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"), { locked = true })

@@ -58,5 +58,10 @@ esac
 # the trackpad stays off over a reload of the configuration.
 hyprctl eval "hl.device({ name = \"$TRACKPAD\", enabled = $new_state })" > /dev/null
 
+# With the trackpad off the pointer is not drawn at all, and stays parked where
+# it was put: otherwise it turns up in every window that gets the focus.
+[ "$new_state" = "true" ] && hidden=false || hidden=true
+hyprctl eval "hl.config({ cursor = { invisible = $hidden, no_warps = $hidden } })" > /dev/null
+
 # Save the new state
 echo "$new_state" > "$STATE_FILE"
