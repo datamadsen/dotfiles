@@ -53,8 +53,10 @@ case "$1" in
         ;;
 esac
 
-# Apply the new state
-hyprctl keyword "device[$TRACKPAD]:enabled" "$new_state"
+# Apply the new state. With a Lua config "hyprctl keyword" is gone: the device
+# is set through hl.device instead. hyprland.lua reads the state file too, so
+# the trackpad stays off over a reload of the configuration.
+hyprctl eval "hl.device({ name = \"$TRACKPAD\", enabled = $new_state })" > /dev/null
 
 # Save the new state
 echo "$new_state" > "$STATE_FILE"

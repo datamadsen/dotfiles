@@ -104,6 +104,33 @@ Item {
         }
     }
 
+    // An icon that says "off": a stroke drawn across it, with a sliver of the
+    // bar's own colour along one side so that it stands free of the icon, the
+    // way the "-off" icons of an icon set are cut. For a module whose script
+    // gives it the class "struck" (the font has no trackpad that is off).
+    Item {
+        visible: root.classes.includes("struck")
+        anchors.centerIn: text
+        width: Math.round(Theme.fontSize * 1.45)
+        height: 4
+        rotation: 45
+
+        Rectangle {
+            width: parent.width
+            height: 2
+            radius: 1
+            color: Theme.raised
+        }
+
+        Rectangle {
+            y: 2
+            width: parent.width
+            height: 2
+            radius: 1
+            color: text.color
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
         anchors.margins: -6

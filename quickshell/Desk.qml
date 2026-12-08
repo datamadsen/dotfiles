@@ -64,8 +64,8 @@ Singleton {
     property bool storeRead: false   // nothing is written before the file was looked at
     // every window with where it is and what it is: a change here is a
     // window that came, went, moved or told its class
-    readonly property string census: Hyprland.toplevels.values
-        .map(t => (t.workspace?.id ?? 0) + ":" + (t.wayland?.appId ?? t.lastIpcObject.class ?? "")).join("\n")
+    readonly property string census: (Hyprland.toplevels.values ?? [])
+        .map(t => (t.workspace?.id ?? 0) + ":" + (t.wayland?.appId ?? t.lastIpcObject?.class ?? "")).join("\n")
     onCensusChanged: settleApps()
     onAppIconsChanged: settleApps()
 

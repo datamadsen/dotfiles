@@ -704,7 +704,18 @@ hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 -- KEYBINDINGS - UTILITIES
 -- ================================
 
--- Trackpad toggle
+-- Trackpad toggle. The script turns the trackpad off with hl.device and notes
+-- it in /tmp/trackpad_state; read here, so that a reload of this file does
+-- not turn the trackpad back on behind its back.
+pcall(function()
+  local state = io.open("/tmp/trackpad_state")
+  if not state then return end
+  local off = state:read("l") == "false"
+  state:close()
+  if off then
+    hl.device({ name = "uniw0001:00-093a:0255-touchpad", enabled = false })
+  end
+end)
 hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"), { locked = true })
 hl.bind("SUPER + period", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"))
 
