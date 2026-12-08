@@ -8,7 +8,8 @@ import Quickshell.Wayland
 // show which workspace they are on and a live preview; Enter goes to that
 // window instead of starting a second copy (Shift+Enter starts one anyway).
 // Open windows without a launcher entry are listed too, "= 2*21" calculates,
-// and the apps you launch most float to the top.
+// and the apps you launch most float to the top. The shows and films of the
+// Plex server are found by their titles and open in the Plex app (plex.py).
 PanelWindow {
     id: root
 
@@ -18,6 +19,7 @@ PanelWindow {
     property int winIndex: 0      // which window of the selected app is previewed
     property var counts: ({})     // launches per app id, kept between sessions
     property var pending: null    // what to do once the panel has gone
+    property var media: []        // the Plex library: what plex.py sync last found
 
     readonly property string terminal: "ghostty"
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
@@ -198,6 +200,31 @@ PanelWindow {
                 items.push({ entry: null, name: action.name, detail: action.detail, wins: [], glyph: action.glyph, run: action.run, rank: score });
         }
 
+        // The shows and films of the Plex server: only when something is
+        // typed, by title, or all of them for "plex", "tv", "film" and the like.
+        if (q !== "") {
+            for (const m of media) {
+                const film = m.kind === "movie";
+                // (a title has to hold what is typed: letters in order find too much in long ones)
+                const title = match(q, m.title);
+                const score = Math.max(title >= 60 ? title : 0, 0.5 * match(q, film ? "plex film movie" : "plex tv show series"));
+                if (score < 25)
+                    continue;
+                items.push({
+                    entry: null,
+                    name: m.title,
+                    detail: m.detail,
+                    summary: m.summary,
+                    poster: m.poster,
+                    wins: [],
+                    glyph: String.fromCodePoint(film ? 0xF0381 : 0xF0502),
+                    run: () => Quickshell.execDetached([Quickshell.shellPath("plex.py"), "open", m.key]),
+                    // an app of the same name comes first; among themselves, the one watched last
+                    rank: score - 1 + Math.min(0.9, m.seen / 1e10)
+                });
+            }
+        }
+
         items.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
 
         const answer = calculate(q);
@@ -216,6 +243,7 @@ PanelWindow {
         pending = null;
         Hyprland.refreshToplevels();
         Style.refresh();
+        plexSync.running = true;   // does nothing when the library is fresh
         open = true;
         input.forceActiveFocus();
     }
@@ -305,6 +333,24 @@ PanelWindow {
                 root.counts = JSON.parse(text());
             } catch (e) {}
         }
+    }
+
+    // the Plex library, as plex.py keeps it; empty without a token for the server
+    FileView {
+        path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/quickshell-plex/library.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                root.media = JSON.parse(text()).items ?? [];
+            } catch (e) {}
+        }
+    }
+
+    Process {
+        id: plexSync
+        command: [Quickshell.shellPath("plex.py"), "sync"]
     }
 
     Timer {
@@ -625,13 +671,34 @@ PanelWindow {
             Column {
                 visible: root.current !== null && root.currentWindow === null
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 110
+                y: poster.visible ? 28 : 110
                 spacing: 18
 
                 AppIcon {
+                    visible: !poster.visible
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 112
                     item: root.current
+                }
+
+                // a show or a film: its poster
+                Clip {
+                    id: poster
+
+                    visible: (root.current?.poster ?? "") !== ""
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 180
+                    height: 270
+                    radius: Style.radiusMid
+
+                    Image {
+                        anchors.fill: parent
+                        source: poster.visible ? "file://" + root.current.poster : ""
+                        sourceSize.width: 400
+                        sourceSize.height: 600
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
                 }
 
                 Text {
@@ -650,7 +717,7 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
-                    text: root.current?.calc ? "" : (root.current?.entry?.comment || root.current?.detail || "")
+                    text: root.current?.calc ? "" : (root.current?.entry?.comment || root.current?.summary || root.current?.detail || "")
                     textFormat: Text.PlainText
                     color: Theme.dim
                     font.family: Theme.font
@@ -691,6 +758,8 @@ PanelWindow {
                         const item = root.current;
                         if (!item)
                             return "";
+                        if (item.poster !== undefined)
+                            return "enter  open in Plex     " + item.detail;
                         if (item.run)
                             return "enter  open";
                         if (item.calc)
