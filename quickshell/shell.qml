@@ -183,6 +183,34 @@ ShellRoot {
 
             readonly property var panels: ({ "custom/clock": calendar, "custom/hostname": systemPanel, "custom/battery": batteryPopup, "tip": tip })
 
+            // Which of the modules a panel hangs under: the part of the bar
+            // that is in use is marked, the way the active workspace is. It
+            // slides along when the pointer goes from one module to the next.
+            readonly property var openPanel: [calendar, systemPanel, batteryPopup, notificationPanel]
+                .find(p => p.shown && p.target && p.target.parent === modules) ?? null
+            property Item markedModule: null
+            onOpenPanelChanged: {
+                if (openPanel)
+                    markedModule = openPanel.target;
+            }
+
+            Box {
+                readonly property Item at: bar.markedModule
+                readonly property int pad: 8
+
+                visible: opacity > 0
+                x: modules.x + (at?.x ?? 0) - pad
+                width: (at?.width ?? 0) + 2 * pad
+                y: bar.inset + (Style.soft ? (bar.strip - height) / 2 : bar.strip - 5 - height)
+                height: Style.soft ? 24 : 2
+                radius: Style.pill(height)
+                color: Style.soft ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.16) : Theme.text
+                opacity: bar.openPanel ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+                Behavior on x { enabled: bar.openPanel !== null; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on width { enabled: bar.openPanel !== null; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            }
+
             Row {
                 id: modules
                 anchors.right: parent.right
