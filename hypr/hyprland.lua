@@ -457,6 +457,15 @@ local function peek_end(how, otherwise)
     end
   end
 end
+-- as with Alt-Tab: the release bind below does not fire when Super comes up
+-- while Tab is still down, so the raw key events are watched as well
+-- (133 and 134 are the Super keys)
+hl.on("input.keyboard.key", function(code, _, down)
+  if peeking and down == 0 and (code == 133 or code == 134) then
+    peeking = false
+    hl.exec_cmd(QS .. "peek commit")
+  end
+end)
 hl.bind("SUPER + Tab",         peek("next"))
 hl.bind("SUPER + SHIFT + Tab", peek("prev"))
 hl.bind("SUPER + Super_L",     peek_end("commit"), { release = true, transparent = true, ignore_mods = true })
