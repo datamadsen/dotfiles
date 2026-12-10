@@ -132,7 +132,7 @@ hl.config({
     resize_on_border = false,
 
     -- Please see https://wiki.hypr.land/Configuring/Extra/Tearing/ before you turn this on
-    allow_tearing = false,
+    allow_tearing = true, -- only takes effect for windows with the "immediate" rule (see cs2 rule below)
 
     layout = "dwindle",
   },
@@ -179,6 +179,12 @@ hl.config({
     disable_splash_rendering = true,
     key_press_enables_dpms = true,   -- a key press wakes a dpms-off display (e.g. typing the lock password after resume)
     mouse_move_enables_dpms = true,
+  },
+
+  render = {
+    -- 2 = direct scanout only for fullscreen windows with content type "game".
+    -- Skips the compositor copy for games (less GPU work, one frame less latency).
+    direct_scanout = 2,
   },
 })
 
@@ -346,6 +352,14 @@ hl.window_rule({
   fullscreen = true,
 })
 
+-- Counter-Strike 2: mark as game (enables direct scanout) and allow tearing
+hl.window_rule({
+  name = "windowrule-cs2",
+  match = { class = "^(cs2)$" },
+  content = "game",
+  immediate = true,
+})
+
 -- Just a dash of opacity on browsers (everything else is opaque via windowrule-1),
 -- undone again for video sites below.
 hl.window_rule({
@@ -422,10 +436,24 @@ hl.layer_rule({
 -- WORKSPACE AUTO-START
 -- ================================
 
-hl.workspace_rule({ workspace = "1", on_created_empty = "ghostty" })
-hl.workspace_rule({ workspace = "2", on_created_empty = "brave" })
-hl.workspace_rule({ workspace = "4", on_created_empty = "fastmail" })
-hl.workspace_rule({ workspace = "5", on_created_empty = "signal-desktop" })
+-- Launch an app when one of these workspaces is created empty (switching to it
+-- with nothing on it). The on_created_empty workspace rule is deprecated in
+-- favour of handling the "workspace.created" event. The event also fires when a
+-- workspace is created by moving a window onto it, hence the is_empty check.
+local autostart_on_empty = {
+  ["1"] = "ghostty",
+  ["2"] = "brave",
+  ["4"] = "fastmail",
+  ["5"] = "signal-desktop",
+}
+
+hl.on("workspace.created", function(ws)
+  local cmd = autostart_on_empty[ws.name]
+  if cmd and ws.is_empty and not ws.special then
+    hl.exec_cmd(cmd, { workspace = ws.name })
+  end
+end)
+
 -- No border on a tiled window when it is the only one on its workspace
 -- (w[tv1] = one tiled, visible window). Floating windows keep their border.
 hl.window_rule({
