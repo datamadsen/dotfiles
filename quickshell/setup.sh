@@ -102,6 +102,20 @@ else
     ok "no style chosen: the plain square look applies (pick one in the launcher)"
 fi
 
+# ----------------------------------------------------------------- folders
+# A folder opened from the launcher (or anywhere) goes to the file manager.
+say "Folders"
+FILES="org.gnome.Nautilus.desktop"
+if [ "$(xdg-mime query default inode/directory 2>/dev/null)" = "$FILES" ]; then
+    ok "folders open in Files"
+elif ! command -v nautilus >/dev/null; then
+    todo "nautilus is not installed: folders open in $(xdg-mime query default inode/directory 2>/dev/null || echo nothing)"
+elif $check; then
+    todo "folders open in $(xdg-mime query default inode/directory 2>/dev/null || echo nothing), not in Files"
+else
+    xdg-mime default "$FILES" inode/directory && did "folders open in Files" || todo "setting the default for folders failed"
+fi
+
 # ------------------------------------------------------- the old programs
 say "Old bar, notification daemons and menus"
 stale=("$HOME/.config/waybar" "$HOME/.config/swaync" "$HOME/.config/wofi"
