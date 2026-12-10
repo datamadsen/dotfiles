@@ -420,6 +420,17 @@ local function switch_end(how)
     tell(how)
   end
 end
+-- The release bind below does not fire when Alt comes up while Tab is still
+-- down (a quick tap, the fingers rolling off), so the raw key events are
+-- watched as well: an Alt key going up while switching picks the window.
+-- (the event gives the xkb keycode, a time and 1 for down or 0 for up; 64 and
+-- 108 are the Alt keys)
+hl.on("input.keyboard.key", function(code, _, down)
+  if switching and down == 0 and (code == 64 or code == 108) then
+    switching = false
+    tell("commit")
+  end
+end)
 hl.bind("ALT + Tab",         switch("next"))
 hl.bind("ALT + SHIFT + Tab", switch("prev"))
 -- transparent: without it, the Tab bind firing first shadows this release bind
