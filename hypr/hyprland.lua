@@ -823,6 +823,26 @@ hl.bind("ALT + SHIFT + equal", hl.dsp.window.resize({ x = 0, y = 100, relative =
 hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind("SUPER + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
+-- Step to the workspace on either side, as a three-finger swipe does
+-- (the keyboard sends these from left thumb + right thumb + H/L)
+-- Workspace animations are off everywhere else, so the slide is switched on
+-- for this one change and off again once it has run (speed 3 is 300 ms).
+local slides = 0
+local function slide_to(workspace)
+  return function()
+    slides = slides + 1
+    local mine = slides
+    hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "easeOutQuint", style = "slide" })
+    hl.dispatch(hl.dsp.focus({ workspace = workspace }))
+    hl.timer(function()
+      -- a later press is still sliding: leave it to that one's timer
+      if mine == slides then hl.animation({ leaf = "workspaces", enabled = false }) end
+    end, { timeout = 400, type = "oneshot" })
+  end
+end
+hl.bind("SUPER + CTRL + left",  slide_to("e-1"))
+hl.bind("SUPER + CTRL + right", slide_to("e+1"))
+
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
