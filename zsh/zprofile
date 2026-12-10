@@ -5,5 +5,9 @@
 # `exec` replaces the shell: when Hyprland exits, the tty logs out and agetty
 # autologs in again, which restarts Hyprland.
 if [[ -z $WAYLAND_DISPLAY && $XDG_VTNR -eq 1 && -z $SSH_CONNECTION && -z $TMUX ]]; then
+  # Hyprland 0.57 asks rtkit for SCHED_RR and sets a 200 ms RLIMIT_RTTIME; a slow
+  # NVIDIA DPMS/connector call then gets the compositor SIGKILLed with no coredump
+  # (hyprwm/Hyprland#16648, fix PR #16737 not yet merged). Skip realtime until it lands.
+  export HYPRLAND_NO_RT=1
   exec start-hyprland
 fi
