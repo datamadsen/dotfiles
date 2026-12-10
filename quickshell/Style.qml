@@ -36,6 +36,10 @@ Singleton {
     readonly property int lift: soft ? 8 : 4                                    // gap between the bar and what hangs under it
     readonly property int inset: floatingBar ? Math.max(6, gapsOut) : 0         // room around a floating bar
     readonly property int edge: Math.max(8, inset)                              // what popups keep from the screen's side
+    readonly property int barStrip: floatingBar ? 34 : 36                       // the height of the bar itself
+    // the start button, last on the bar: the launcher hangs from it (Start.qml, Launcher.qml)
+    readonly property int startWidth: floatingBar ? 40 : 36
+    readonly property int startGap: floatingBar ? inset : 8                     // between it and the screen's side
 
     // fully round ends for something this tall, when the style is round at all
     function pill(size) {

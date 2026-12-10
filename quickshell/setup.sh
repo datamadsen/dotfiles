@@ -18,7 +18,7 @@ FARV_SRC="$HOME/source/farv"
 FARV_URL="https://github.com/datamadsen/farv.git"
 PACKAGES=(quickshell grim imagemagick satty wtype cliphist wl-clipboard
           playerctl libnotify pacman-contrib brightnessctl swaybg hypridle
-          hyprlock python ttf-cascadia-mono-nerd archlinux-appstream-data)
+          hyprlock python ttf-cascadia-mono-nerd archlinux-appstream-data fd)
 OLD_PACKAGES=(waybar swaync mako wofi grimblast-git)
 
 check=false

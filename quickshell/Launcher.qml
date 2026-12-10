@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -10,10 +11,15 @@ import Quickshell.Wayland
 // Open windows without a launcher entry are listed too, "= 2*21" calculates,
 // and the apps you launch most float to the top. The shows and films of the
 // Plex server are found by their titles and open in the Plex app (plex.py).
+// Folders and files under the home folder are found by name too (files.py).
+// It hangs from the start button that ends the bar (Start.qml), the two drawn
+// as one shape, and comes out of that corner whether a click or a key opens it.
 PanelWindow {
     id: root
 
     property bool open: false
+    property real grow: 1            // the size of the panel while it comes and goes
+    onOpenChanged: Desk.launcherOpen = open
     property string query: ""
     property int index: 0
     property int winIndex: 0      // which window of the selected app is previewed
@@ -21,10 +27,11 @@ PanelWindow {
     property var pending: null    // what to do once the panel has gone
     property var media: []        // the Plex library: what plex.py sync last found
     property var deck: []         // and what there is to continue watching
+    property var files: []        // folders and files files.py last found, for what is typed
 
     readonly property string terminal: "ghostty"
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
-    readonly property var results: open ? build(query.trim().toLowerCase(), apps, Desk.windows, counts) : []
+    readonly property var results: open ? build(query.trim().toLowerCase(), apps, Desk.windows, counts, files) : []
     readonly property var current: results[index] ?? null
     readonly property var currentWindow: current && current.wins.length ? current.wins[winIndex % current.wins.length] : null
 
@@ -153,6 +160,17 @@ PanelWindow {
         return wins.filter(win => windowClass(win) !== mine);
     }
 
+    readonly property var fileGlyphs: ({ folder: 0xF024B, file: 0xF0214, picture: 0xF02E9, pdf: 0xF0226, video: 0xF0381, sound: 0xF075A })
+
+    // ask files.py, a moment after the typing stops
+    onQueryChanged: {
+        const q = query.trim();
+        if (open && q.length >= 2 && !q.startsWith("="))
+            seek.restart();
+        else
+            seek.stop();
+    }
+
     function match(q, text) {
         const s = (text ?? "").toLowerCase();
         if (s === "")
@@ -182,7 +200,7 @@ PanelWindow {
         }
     }
 
-    function build(q, apps, wins, counts) {
+    function build(q, apps, wins, counts, files) {
         const items = [];
         const claimed = new Set();
 
@@ -281,6 +299,29 @@ PanelWindow {
             }
         }
 
+        // Folders and files, as files.py ranked them. Until it answers for
+        // what is typed now, the last answer's ones that still fit stay.
+        const words = q.split(/\s+/);
+        if (words[0].length >= 2 && !going && !q.startsWith("=")) {
+            files.filter(f => f.name.toLowerCase().includes(words[0]) && words.every(w => f.path.toLowerCase().includes(w))).forEach((f, i) => {
+                const folder = f.kind === "folder";
+                items.push({
+                    entry: null,
+                    name: f.name,
+                    detail: f.where,
+                    summary: f.where + "/" + f.name + "\nchanged " + f.changed,
+                    picture: f.kind === "picture" ? f.path : "",
+                    wins: [],
+                    glyph: String.fromCodePoint(fileGlyphs[f.kind] ?? 0xF0214),
+                    file: f.path,
+                    folder: folder,
+                    run: () => Quickshell.execDetached(["xdg-open", f.path]),
+                    // a name that is what was typed sits among the apps; the rest come after them
+                    rank: f.score * 0.5 - i * 0.01
+                });
+            });
+        }
+
         items.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
 
         const answer = calculate(q);
@@ -289,14 +330,65 @@ PanelWindow {
         return items.slice(0, 60);
     }
 
+    // ---- where it hangs ---------------------------------------------------
+    // The button's place on the bar becomes a tab on the panel's corner: one
+    // outline goes round the button, down across the gap under the bar and
+    // round the panel. All of it is measured from the screen's right edge.
+
+    readonly property real tabRight: width - Style.startGap            // the panel's right edge too
+    readonly property real tabLeft: tabRight - Style.startWidth
+    readonly property real tabTop: Style.inset + (Style.floatingBar ? 0 : 3)
+    readonly property real bodyTop: Style.inset + Style.barStrip + Style.lift
+    readonly property real bodyWidth: Math.min(1040, tabRight - Style.edge)
+    readonly property real bodyHeight: Math.min(580, height - bodyTop - Style.edge)
+    readonly property int column: 436                                  // the search field and the results, under the button
+    // the tab's corners follow the end of a floating bar
+    readonly property real tabRadius: Math.min((Style.startWidth - 1) / 2,
+        Style.floatingBar ? Style.pill(Style.barStrip) : Style.soft ? Math.min(10, Style.rounding) : 0)
+    // the curve that takes the tab's side into the panel's top
+    readonly property real neck: Style.soft ? Math.min(bodyTop - tabTop - tabRadius, Math.max(Style.lift, Math.round(Style.rounding * 0.7))) : 0
+
+    // The outline as an SVG path, with the panel at this much of its size (the
+    // tab stays where it is). Clockwise from the tab's top; in a style with cut
+    // corners every curve is a straight slice.
+    function silhouette(scale) {
+        const half = 0.5;   // the line sits inside the edge
+        const right = tabRight - half;
+        const tab = tabLeft + half;
+        const cap = tabTop + half;
+        const top = bodyTop + half;
+        const left = tabRight - bodyWidth * scale + half;
+        const bottom = bodyTop + bodyHeight * scale - half;
+        const rt = tabRadius;
+        const rb = Math.min(Style.radiusLarge, (bottom - top) / 2);
+        const rf = neck;
+        const turn = (r, sweep, x, y) => Style.cut || r <= 0 ? `L ${x} ${y}` : `A ${r} ${r} 0 0 ${sweep} ${x} ${y}`;
+        return [
+            `M ${tab + rt} ${cap}`,
+            `L ${right - rt} ${cap}`, turn(rt, 1, right, cap + rt),
+            `L ${right} ${bottom - rb}`, turn(rb, 1, right - rb, bottom),
+            `L ${left + rb} ${bottom}`, turn(rb, 1, left, bottom - rb),
+            `L ${left} ${top + rb}`, turn(rb, 1, left + rb, top),
+            `L ${tab - rf} ${top}`, turn(rf, 0, tab, top - rf),
+            `L ${tab} ${cap + rt}`, turn(rt, 1, tab + rt, cap),
+            "Z"
+        ].join(" ");
+    }
+
     // ---- acting ---------------------------------------------------------
 
     function show() {
+        zoom.stop();
+        grow = 0.4;
+        zoom.duration = 240;
+        zoom.to = 1;
+        zoom.start();
         query = "";
         input.text = "";
         index = 0;
         winIndex = 0;
         pending = null;
+        files = [];
         Hyprland.refreshToplevels();
         Style.refresh();
         plexSync.running = true;   // does nothing when the library is fresh
@@ -306,6 +398,9 @@ PanelWindow {
 
     function close() {
         open = false;
+        zoom.duration = 150;
+        zoom.to = 0.8;
+        zoom.restart();
     }
 
     // Hyprland hands focus back to the old window when this panel (which holds
@@ -338,6 +433,9 @@ PanelWindow {
             query = item.fill;
             index = 0;
             winIndex = 0;
+        } else if (item.file && fresh && !item.folder) {
+            // the folder it is in
+            leaveThen(() => Quickshell.execDetached(["xdg-open", item.file.replace(/\/[^\/]*$/, "") || "/"]));
         } else if (item.run) {
             leaveThen(item.run);
         } else if (item.wins.length && !(fresh && item.entry)) {
@@ -381,6 +479,20 @@ PanelWindow {
             root.open ? root.close() : root.show();
         }
 
+        function open(): void {
+            if (!root.open)
+                root.show();
+        }
+
+        // open with this typed
+        function find(text: string): void {
+            if (!root.open)
+                root.show();
+            input.text = text;
+            root.query = text;
+            root.index = 0;
+        }
+
         function close(): void {
             root.close();
         }
@@ -412,6 +524,26 @@ PanelWindow {
         }
     }
 
+    Timer {
+        id: seek
+        interval: 120
+        onTriggered: finder.exec([Quickshell.shellPath("files.py"), "find"].concat(root.query.trim().split(/\s+/)))
+    }
+
+    Process {
+        id: finder
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const answer = JSON.parse(text);
+                    // (an answer to something typed a while ago is of no use)
+                    if (answer.query.toLowerCase() === root.query.trim().toLowerCase().split(/\s+/).join(" "))
+                        root.files = answer.items;
+                } catch (e) {}
+            }
+        }
+    }
+
     Process {
         id: plexSync
         command: [Quickshell.shellPath("plex.py"), "sync"]
@@ -436,6 +568,21 @@ PanelWindow {
         onTriggered: Hyprland.refreshToplevels()
     }
 
+    NumberAnimation {
+        id: zoom
+        target: root
+        property: "grow"
+        easing.type: Easing.OutQuart
+    }
+
+    Connections {
+        target: Desk
+
+        function onLauncherRequested() {
+            root.open ? root.close() : root.show();
+        }
+    }
+
     Rectangle {
         id: backdrop
 
@@ -450,23 +597,83 @@ PanelWindow {
         }
     }
 
-    Box {
-        id: box
+    // the shadow under the panel
+    Item {
+        readonly property real radius: Style.radiusLarge
 
-        anchors.centerIn: parent
-        width: 1040
-        height: 580
-        radius: Style.radiusLarge
-        color: Style.surface
-        border.color: Style.outline
-        border.width: 1
-        opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : 0.97
-        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        x: root.tabRight - width
+        y: root.bodyTop
+        width: root.bodyWidth * root.grow
+        height: root.bodyHeight * root.grow
+        opacity: outline.opacity
 
         Shadow {
             depth: 3
+        }
+    }
+
+    // the button and the panel, as one piece
+    Shape {
+        id: outline
+
+        anchors.fill: parent
+        opacity: root.open ? 1 : 0
+        preferredRendererType: Shape.CurveRenderer
+        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+        ShapePath {
+            fillColor: Style.surface
+            strokeColor: Style.outline
+            strokeWidth: 1
+            joinStyle: ShapePath.MiterJoin
+
+            PathSvg {
+                path: root.silhouette(root.grow)
+            }
+        }
+    }
+
+    // the button itself, lit; a click on it puts the panel away again
+    Item {
+        x: root.tabLeft
+        y: Style.inset
+        width: Style.startWidth
+        height: Style.barStrip
+        opacity: outline.opacity
+
+        Text {
+            anchors.centerIn: parent
+            text: String.fromCodePoint(0xF0349)
+            color: Theme.border
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize + 3
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            anchors.topMargin: -parent.y
+            anchors.rightMargin: -Style.startGap
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.close()
+        }
+    }
+
+    Item {
+        id: box
+
+        readonly property real column: width - root.column   // where the results begin
+
+        x: root.tabRight - width
+        y: root.bodyTop
+        width: root.bodyWidth
+        height: root.bodyHeight
+        opacity: outline.opacity
+        // comes out of the corner under the button
+        transform: Scale {
+            origin.x: box.width
+            origin.y: 0
+            xScale: root.grow
+            yScale: root.grow
         }
 
         MouseArea {
@@ -474,22 +681,13 @@ PanelWindow {
         }
 
         // ---- search field ----
-        Text {
-            id: prompt
-            x: 22
-            anchors.verticalCenter: input.verticalCenter
-            text: String.fromCodePoint(0xF0349)
-            color: Theme.dim
-            font.family: Theme.font
-            font.pixelSize: 22
-        }
-
+        // (the magnifier that goes with it is the button on the tab above)
         TextInput {
             id: input
 
-            x: 58
+            x: box.column + 20
             y: 0
-            width: parent.width - 80
+            width: root.column - 40
             height: 62
             verticalAlignment: TextInput.AlignVCenter
             focus: true
@@ -536,8 +734,9 @@ PanelWindow {
         }
 
         Rectangle {
+            x: box.column
             y: 62
-            width: parent.width
+            width: root.column
             height: 1
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
         }
@@ -546,9 +745,9 @@ PanelWindow {
         ListView {
             id: list
 
-            x: 8
+            x: box.column + 8
             y: 71
-            width: 420
+            width: root.column - 16
             height: parent.height - 79
             clip: true
             model: root.results
@@ -662,10 +861,10 @@ PanelWindow {
         }
 
         Rectangle {
-            x: 436
-            y: 63
+            x: box.column - 1
+            y: 1
             width: 1
-            height: parent.height - 64
+            height: parent.height - 2
             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
         }
 
@@ -673,10 +872,11 @@ PanelWindow {
         Item {
             id: pane
 
-            x: 437
-            y: 63
-            width: parent.width - 438
-            height: parent.height - 64
+            visible: width > 240   // a narrow screen keeps only the results
+            x: 1
+            y: 1
+            width: box.column - 2
+            height: parent.height - 2
 
             // running: the window itself, live
             Item {
@@ -735,14 +935,29 @@ PanelWindow {
             Column {
                 visible: root.current !== null && root.currentWindow === null
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: poster.visible ? 28 : 110
+                y: poster.visible || picture.visible ? 52 : 136
                 spacing: 18
 
                 AppIcon {
-                    visible: !poster.visible
+                    visible: !poster.visible && !picture.visible
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: 112
                     item: root.current
+                }
+
+                // a picture among the files: the picture
+                Image {
+                    id: picture
+
+                    visible: (root.current?.picture ?? "") !== "" && status === Image.Ready
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(pane.width - 80, implicitWidth)
+                    height: Math.min(260, implicitHeight)
+                    source: (root.current?.picture ?? "") !== "" ? "file://" + root.current.picture : ""
+                    sourceSize.width: 1000
+                    sourceSize.height: 520
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
                 }
 
                 // a show or a film: its poster
@@ -824,6 +1039,8 @@ PanelWindow {
                             return "";
                         if (item.poster !== undefined)
                             return "enter  open in Plex     " + item.detail;
+                        if (item.file)
+                            return "enter  open" + (item.folder ? "" : "     shift+enter  show its folder");
                         if (item.hint)
                             return item.hint;
                         if (item.fill)

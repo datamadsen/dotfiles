@@ -19,6 +19,8 @@ Singleton {
     signal swapRequested()
     signal swapOpened()
     signal storeRequested()
+    signal launcherRequested()      // the bar's start button was clicked
+    property bool launcherOpen: false
     // the system panel with its volume and brightness sliders is showing
     property bool levelsOpen: false
 

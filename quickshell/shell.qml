@@ -128,7 +128,7 @@ ShellRoot {
             // A strip along the top, or (in a style with a floating bar) three
             // islands with the wallpaper showing around them.
             readonly property int inset: Style.inset                    // room above and beside a floating bar
-            readonly property int strip: Style.floatingBar ? 34 : 36    // the height of the bar itself
+            readonly property int strip: Style.barStrip                 // the height of the bar itself
             implicitHeight: strip + inset
             color: Style.floatingBar ? "transparent" : Theme.base
 
@@ -170,8 +170,31 @@ ShellRoot {
                 anchors.right: parent.right
                 anchors.rightMargin: bar.inset
                 y: bar.inset
-                width: modules.width + 30
+                width: modules.width + 15 + bar.startRoom
                 height: bar.strip
+            }
+
+            // The start button ends the bar, in the corner of the screen; the
+            // modules keep clear of it, a faint line between them.
+            readonly property int startRoom: Style.startWidth + 9
+
+            Start {
+                anchors.right: parent.right
+                anchors.rightMargin: Style.startGap
+                y: bar.inset
+                width: Style.startWidth
+                height: bar.strip
+                popup: tip
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.rightMargin: Style.startGap + Style.startWidth
+                y: bar.inset + (bar.strip - height) / 2
+                width: 1
+                height: 14
+                color: Theme.text
+                opacity: 0.16
             }
 
             // "custom/notification" in bar.jsonc only marks where the bell goes;
@@ -214,7 +237,7 @@ ShellRoot {
             Row {
                 id: modules
                 anchors.right: parent.right
-                anchors.rightMargin: Style.floatingBar ? bar.inset + 15 : 13
+                anchors.rightMargin: Style.startGap + bar.startRoom
                 y: bar.inset
                 height: bar.strip
                 spacing: 13
