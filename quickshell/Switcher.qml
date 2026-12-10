@@ -90,6 +90,56 @@ PanelWindow {
         function cancel(): void {
             root.close();
         }
+
+        // from the Hyprland binds, which number what they send
+        function act(what: string, number: int): void {
+            root.receive(what, number);
+        }
+    }
+
+    // Two messages sent close together can arrive the wrong way round (each
+    // is a process of its own): one that comes ahead of its turn waits for
+    // the ones before it, though not for long, should one have been lost.
+    property int taken: 0          // the number of the last message acted on
+    property var waiting: ({})     // number -> what, for those ahead of their turn
+
+    function receive(what, number) {
+        if (number <= taken) {
+            // Hyprland began counting again (its config was reloaded)
+            taken = number - 1;
+            waiting = {};
+        }
+        waiting[number] = what;
+        drain(false);
+    }
+
+    function drain(all) {
+        const numbers = Object.keys(waiting).map(Number).sort((a, b) => a - b);
+        for (const number of numbers) {
+            if (!all && number !== taken + 1)
+                break;
+            const what = waiting[number];
+            delete waiting[number];
+            taken = number;
+            if (what === "next")
+                step(1);
+            else if (what === "prev")
+                step(-1);
+            else if (what === "commit")
+                commit();
+            else
+                close();
+        }
+        if (Object.keys(waiting).length)
+            overdue.restart();
+        else
+            overdue.stop();
+    }
+
+    Timer {
+        id: overdue
+        interval: 250
+        onTriggered: root.drain(true)
     }
 
     Timer {

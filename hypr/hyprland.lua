@@ -398,18 +398,26 @@ desktop_gesture("pinchout", "close")
 
 -- QUICKSHELL TRIAL: Alt-Tab. Hyprland sees the keys and tells the switcher
 -- what to do; letting go of Alt picks the highlighted window.
+-- Each message is a process of its own, and on a quick tap the second can
+-- reach the switcher before the first (a commit before its step would leave
+-- the switcher open): they are numbered, and the switcher takes them in order.
 local switching = false
+local sent = 0
+local function tell(what)
+  sent = sent + 1
+  hl.exec_cmd(QS .. "switcher act " .. what .. " " .. sent)
+end
 local function switch(step)
   return function()
     switching = true
-    hl.exec_cmd(QS .. "switcher " .. step)
+    tell(step)
   end
 end
 local function switch_end(how)
   return function()
     if not switching then return end
     switching = false
-    hl.exec_cmd(QS .. "switcher " .. how)
+    tell(how)
   end
 end
 hl.bind("ALT + Tab",         switch("next"))
@@ -570,6 +578,15 @@ hl.window_rule({
   name = "chat-workspace",
   match = { class = "^([Ss]ignal|Messenger|brave-www\\.facebook\\.com__messages.*)$" },
   workspace = "5",
+})
+
+-- Mail lives on workspace 4: the Fastmail app, or the Brave --app window from
+-- arch/applications/Fastmail.desktop. Opened from anywhere, it goes there
+-- and takes you along.
+hl.window_rule({
+  name = "mail-workspace",
+  match = { class = "^(com\\.fastmail\\.Fastmail|brave-app\\.fastmail\\.com__.*)$" },
+  workspace = "4",
 })
 
 -- Claude desktop has workspace 9 to itself.
