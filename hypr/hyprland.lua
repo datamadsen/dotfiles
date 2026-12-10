@@ -771,9 +771,25 @@ hl.bind("SUPER + down",  hl.dsp.focus({ direction = "down" }))
 
 -- Switch workspaces with ALT + [0-9] (keycodes 10-19)
 -- Move active window to a workspace with ALT + SHIFT + [0-9]
+-- (An experiment.) The number counts along the workspaces in the bar: with 1,
+-- 2 and 9 open, ALT + 3 is workspace 9. A number past the end of the bar is
+-- the workspace of that number, as before: ALT + 4 there opens workspace 4
+-- (after which it is the third in the bar, and 9 the fourth).
+local function listed(n)
+  local monitor = hl.get_active_monitor()
+  local ids = {}
+  for _, ws in ipairs(hl.get_workspaces()) do
+    if ws.id and ws.id > 0 and not ws.special
+        and (not ws.monitor or not monitor or ws.monitor.name == monitor.name) then
+      ids[#ids + 1] = ws.id
+    end
+  end
+  table.sort(ids)
+  return ids[n] or n
+end
 for i = 1, 10 do
-  hl.bind("ALT + code:" .. (i + 9),         hl.dsp.focus({ workspace = i }))
-  hl.bind("ALT + SHIFT + code:" .. (i + 9), hl.dsp.window.move({ workspace = i }))
+  hl.bind("ALT + code:" .. (i + 9),         function() hl.dispatch(hl.dsp.focus({ workspace = listed(i) })) end)
+  hl.bind("ALT + SHIFT + code:" .. (i + 9), function() hl.dispatch(hl.dsp.window.move({ workspace = listed(i) })) end)
 end
 
 -- Swap active window with the one next to it with mainMod + SHIFT + arrow keys
