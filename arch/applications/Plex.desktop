@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Name=Plex
+Comment=Plex
+Exec=brave --new-window --ozone-platform=wayland --app="https://plex.tail974f0d.ts.net/web/index.html" --name="Plex" --class="Plex"
+Terminal=false
+Type=Application
+Icon=/home/tmadsen/.local/share/applications/icons/Plex.png
+StartupNotify=true

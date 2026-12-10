@@ -2,7 +2,11 @@
 Version=1.0
 Name=Drive
 Comment=Drive
-Exec=brave --new-window --ozone-platform=wayland --app="https://drive.google.com" --name="Drive" --class="Drive"
+# A Brave of its own for Drive, with tabs: documents open beside Drive in the
+# same window instead of in the everyday browser (an --app window has no tabs
+# to put them in). Its own profile is what lets it carry its own class.
+Exec=sh -c "exec brave --user-data-dir=\\$HOME/.local/share/brave-drive --class=drive --ozone-platform=wayland https://drive.google.com"
+StartupWMClass=drive
 Terminal=false
 Type=Application
 Icon=/home/tmadsen/.local/share/applications/icons/Drive.png

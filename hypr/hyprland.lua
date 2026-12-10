@@ -58,7 +58,7 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
 hl.env("OZONE_PLATFORM", "wayland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 
--- Make .desktop files available for wofi
+-- Make .desktop files available to the launcher
 hl.env("XDG_DATA_DIRS", "/usr/share:/usr/local/share:" .. os.getenv("HOME") .. "/.local/share")
 
 -- Use XCompose file
@@ -101,8 +101,8 @@ hl.config({
 -- ================================
 
 hl.on("hyprland.start", function()
-  -- swaync is started on demand via D-Bus activation (systemd user unit swaync.service)
-  hl.exec_cmd("hypridle & waybar & fcitx5")
+  -- Quickshell is the bar, launcher, notification daemon and lock screen
+  hl.exec_cmd("hypridle & quickshell -p ~/dotfiles/quickshell & fcitx5")
   hl.exec_cmd("swaybg -i ~/.config/farv/current/backgrounds/current-background -m fill")
   hl.exec_cmd("farv background random")
   hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
@@ -149,8 +149,8 @@ hl.config({
 
     blur = {
       enabled = true,
-      size = 3,
-      passes = 1,
+      size = 5,
+      passes = 3, -- strong enough that what is behind a panel reads as out of focus
 
       vibrancy = 0.1696,
       special = true, -- blur what is behind the scratch workspace
@@ -254,7 +254,54 @@ hl.config({
 -- GESTURES
 -- ================================
 
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+-- Three fingers sideways go to the next workspace, the picture following the
+-- fingers. On a workspace laid out in columns ("scrolling") they go along the
+-- columns first, one per swipe, and on to the next workspace only from the
+-- last column. Hyprland's own workspace swipe cannot be asked to wait for
+-- that, so the gesture is changed for the other whenever the workspace is.
+local function column_swipe()
+  local travel = 0
+  return {
+    start  = function() travel = 0 end,
+    update = function(e) travel = travel + e.delta.x end,
+    finish = function(e)
+      if e.cancelled or math.abs(travel) < 60 then return end -- too short, ignore
+      -- fingers to the left bring on what is to the right
+      local right = travel < 0
+      local win, ws = hl.get_active_window(), hl.get_active_workspace()
+      local further = false
+      if win and ws and not win.floating then
+        for _, other in ipairs(ws:get_windows()) do
+          if not other.floating
+            and ((right and other.at.x > win.at.x + 5) or (not right and other.at.x < win.at.x - 5)) then
+            further = true
+          end
+        end
+      end
+      if further then
+        hl.dispatch(hl.dsp.focus({ direction = right and "right" or "left" }))
+      else
+        hl.dispatch(hl.dsp.focus({ workspace = right and "r+1" or "r-1" }))
+      end
+    end,
+  }
+end
+
+local swipe_is_columns = nil
+-- (global: the bar calls it when it changes a workspace's layout)
+function arrange_swipe()
+  local ws = hl.get_active_workspace()
+  local columns = ws ~= nil and ws.tiled_layout == "scrolling"
+  if columns == swipe_is_columns then return end
+  if swipe_is_columns ~= nil then
+    hl.gesture({ fingers = 3, direction = "horizontal", action = "unset" })
+  end
+  swipe_is_columns = columns
+  hl.gesture({ fingers = 3, direction = "horizontal", action = columns and column_swipe() or "workspace" })
+end
+arrange_swipe()
+hl.on("workspace.active", arrange_swipe)
+hl.on("monitor.focused", arrange_swipe)
 hl.gesture({ fingers = 3, direction = "down", mods = "ALT", action = "close" })
 -- Scratch (special) workspace: three-finger swipe down pulls it in, swipe up
 -- puts it away. Lua callbacks instead of the native "special" action because
@@ -264,6 +311,49 @@ local SCRATCH = "scratch"
 local function scratch_visible()
   local ws = hl.get_active_special_workspace()
   return ws ~= nil and (ws.name == "special:" .. SCRATCH or ws.name == SCRATCH)
+end
+
+-- QUICKSHELL: the bar, its panels, the Alt-Tab switcher, the workspace
+-- overview, the launcher and the lock screen live in ~/dotfiles/quickshell
+-- and are driven over IPC.
+local QS = "quickshell ipc -p ~/dotfiles/quickshell call "
+
+-- Keys for the bar's layout panel (hover the window title). The panel enters
+-- this submap when it shows and leaves it when it goes, so the keys are only
+-- taken from the window while the panel is there. Escape is the way out
+-- should the bar ever go without saying so.
+hl.define_submap("arrange", function()
+  hl.bind("F",             hl.dsp.exec_cmd(QS .. "layout flip"))    -- mirror the arrangement
+  hl.bind("R",             hl.dsp.exec_cmd(QS .. "layout cycle"))   -- every window one place on
+  hl.bind("S",             hl.dsp.exec_cmd(QS .. "swap toggle"))    -- swap mode; the panel steps aside
+  hl.bind("SHIFT + slash", hl.dsp.exec_cmd(QS .. "layout keys"))    -- "?": list the keys
+  -- "-" and "+" (the key with "=", shifted or not): the column narrower or wider, where there are columns
+  local function column(change)
+    return function()
+      local ws = hl.get_active_workspace()
+      if ws and ws.tiled_layout == "scrolling" then
+        hl.dispatch(hl.dsp.layout("colresize " .. change))
+      end
+    end
+  end
+  hl.bind("minus",         column("-conf"))
+  hl.bind("equal",         column("+conf"))
+  hl.bind("SHIFT + equal", column("+conf"))
+  for i, key in ipairs({ "tiles", "main", "top", "centre", "columns", "single" }) do
+    hl.bind(tostring(i),   hl.dsp.exec_cmd(QS .. "layout set " .. key))  -- the arrangements, as numbered in the panel
+  end
+  hl.bind("SUPER + bracketright", hl.dsp.exec_cmd(QS .. "layout panel")) -- the key that opened it closes it too
+  hl.bind("Escape", function()                                      -- closes a panel that was opened to stay
+    hl.exec_cmd(QS .. "layout close")
+    hl.dispatch(hl.dsp.submap("reset"))
+  end)
+end)
+
+local function overview_open()
+  for _, layer in ipairs(hl.get_layers()) do
+    if layer.namespace == "quickshell:overview" then return true end
+  end
+  return false
 end
 
 local function scratch_gesture(direction, want_visible)
@@ -276,8 +366,12 @@ local function scratch_gesture(direction, want_visible)
       update = function(e) travel = travel + e.delta.y end,
       finish = function(e)
         if e.cancelled or math.abs(travel) < 60 then return end -- too short, ignore
-        if scratch_visible() ~= want_visible then
+        if direction == "down" and overview_open() then  -- swipe down closes the overview
+          hl.exec_cmd(QS .. "overview close")
+        elseif scratch_visible() ~= want_visible then
           hl.dispatch(hl.dsp.workspace.toggle_special(SCRATCH))
+        elseif direction == "up" then  -- nothing to put away, so swipe up opens the overview
+          hl.exec_cmd(QS .. "overview open")
         end
       end,
     },
@@ -287,6 +381,105 @@ end
 scratch_gesture("down", true)
 scratch_gesture("up", false)
 hl.gesture({ fingers = 3, direction = "up", mods = "SUPER", scale = 1.5, action = "fullscreen" })
+
+-- Four fingers spread apart push the windows aside to show the desktop
+-- (quickshell/ShowDesktop.qml); pinched together they come back.
+local function desktop_gesture(direction, what)
+  hl.gesture({
+    fingers = 4,
+    direction = direction,
+    action = {
+      start  = function() end,
+      update = function() end,
+      finish = function(e)
+        if not e.cancelled then hl.exec_cmd(QS .. "desktop " .. what) end
+      end,
+    },
+  })
+end
+-- Hyprland names the two the other way round from what the fingers do:
+-- its "pinchin" is the fingers moving apart
+desktop_gesture("pinchin", "open")
+desktop_gesture("pinchout", "close")
+
+-- QUICKSHELL TRIAL: Alt-Tab. Hyprland sees the keys and tells the switcher
+-- what to do; letting go of Alt picks the highlighted window.
+-- Each message is a process of its own, and on a quick tap the second can
+-- reach the switcher before the first (a commit before its step would leave
+-- the switcher open): they are numbered, and the switcher takes them in order.
+local switching = false
+local sent = 0
+local function tell(what)
+  sent = sent + 1
+  hl.exec_cmd(QS .. "switcher act " .. what .. " " .. sent)
+end
+local function switch(step)
+  return function()
+    switching = true
+    tell(step)
+  end
+end
+local function switch_end(how)
+  return function()
+    if not switching then return end
+    switching = false
+    tell(how)
+  end
+end
+-- The release bind below does not fire when Alt comes up while Tab is still
+-- down (a quick tap, the fingers rolling off), so the raw key events are
+-- watched as well: an Alt key going up while switching picks the window.
+-- (the event gives the xkb keycode, a time and 1 for down or 0 for up; 64 and
+-- 108 are the Alt keys)
+hl.on("input.keyboard.key", function(code, _, down)
+  if switching and down == 0 and (code == 64 or code == 108) then
+    switching = false
+    tell("commit")
+  end
+end)
+hl.bind("ALT + Tab",         switch("next"))
+hl.bind("ALT + SHIFT + Tab", switch("prev"))
+-- transparent: without it, the Tab bind firing first shadows this release bind
+hl.bind("ALT + Alt_L",       switch_end("commit"), { release = true, transparent = true, ignore_mods = true })
+hl.bind("ALT + Escape",      switch_end("cancel"))
+
+-- Super-Tab: through the workspaces, in the bar's live peek. Each Tab moves
+-- the peek one workspace on (with Shift: back); letting go of Super goes to
+-- the one shown, Escape stays put.
+local peeking = false
+local function peek(step)
+  return function()
+    peeking = true
+    hl.exec_cmd(QS .. "peek " .. step)
+  end
+end
+local function peek_end(how, otherwise)
+  return function()
+    if peeking then
+      peeking = false
+      hl.exec_cmd(QS .. "peek " .. how)
+    elseif otherwise then
+      hl.exec_cmd(otherwise)
+    end
+  end
+end
+-- as with Alt-Tab: the release bind below does not fire when Super comes up
+-- while Tab is still down, so the raw key events are watched as well
+-- (133 and 134 are the Super keys)
+hl.on("input.keyboard.key", function(code, _, down)
+  if peeking and down == 0 and (code == 133 or code == 134) then
+    peeking = false
+    hl.exec_cmd(QS .. "peek commit")
+  end
+end)
+hl.bind("SUPER + Tab",         peek("next"))
+hl.bind("SUPER + SHIFT + Tab", peek("prev"))
+hl.bind("SUPER + Super_L",     peek_end("commit"), { release = true, transparent = true, ignore_mods = true })
+
+-- the Quickshell panels animate themselves
+hl.layer_rule({ name = "quickshell-panels", match = { namespace = "^quickshell:" }, no_anim = true })
+-- what is behind the launcher and the theme gallery goes out of focus
+hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|wallpapers|store|clipboard|emoji)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES
@@ -386,6 +579,67 @@ hl.window_rule({
   opacity = "1 1",
 })
 
+-- Plex (the Brave --app window from arch/applications/Plex.desktop) lives on
+-- its own workspace. Workspaces are in the bar only while they exist, so it shows
+-- up there (with a Plex icon) while Plex is open.
+hl.window_rule({
+  name = "plex-workspace",
+  match = { class = "^brave-plex\\.tail974f0d\\.ts\\.net__.*" },
+  workspace = "6",
+  opacity = "1 1",
+})
+
+-- YouTube (the Brave --app window from the YouTube launcher entry) likewise,
+-- on workspace 7.
+hl.window_rule({
+  name = "youtube-workspace",
+  match = { class = "^brave-(www\\.)?youtube\\.com__.*" },
+  workspace = "7",
+  opacity = "1 1",
+})
+
+-- Spotify likewise, on workspace 8.
+hl.window_rule({
+  name = "spotify-workspace",
+  match = { class = "^[Ss]potify$" },
+  workspace = "8",
+  opacity = "1 1",
+})
+
+-- Chat lives on workspace 5: Signal and Messenger (the Brave --app window
+-- from arch/applications/Messenger.desktop).
+hl.window_rule({
+  name = "chat-workspace",
+  match = { class = "^([Ss]ignal|Messenger|brave-www\\.facebook\\.com__messages.*)$" },
+  workspace = "5",
+})
+
+-- Mail lives on workspace 4: the Fastmail app, or the Brave --app window from
+-- arch/applications/Fastmail.desktop. Opened from anywhere, it goes there
+-- and takes you along.
+hl.window_rule({
+  name = "mail-workspace",
+  match = { class = "^(com\\.fastmail\\.Fastmail|brave-app\\.fastmail\\.com__.*)$" },
+  workspace = "4",
+})
+
+-- Claude desktop has workspace 9 to itself.
+hl.window_rule({
+  name = "claude-workspace",
+  match = { class = "^com\\.anthropic\\.Claude$" },
+  workspace = "9",
+})
+
+-- Google Drive: a Brave with its own profile and tabs (arch/applications/
+-- Drive.desktop), so documents open beside Drive. It lives on workspace 11:
+-- past the ones with an Alt key, so it is reached from the launcher or the bar.
+hl.window_rule({
+  name = "drive-workspace",
+  match = { class = "^drive$" },
+  workspace = "11",
+  opacity = "1 1",
+})
+
 -- Small TUI info panels (battery info from the power menu, etc.)
 hl.window_rule({
   name = "windowrule-tui-info",
@@ -425,35 +679,28 @@ hl.window_rule({
   scroll_touchpad = 1.5,
 })
 
--- Proper background blur for wofi
-hl.layer_rule({
-  name = "layerrule-1",
-  match = { namespace = "wofi" },
-  blur = true,
-})
-
 -- ================================
 -- WORKSPACE AUTO-START
 -- ================================
 
--- Launch an app when one of these workspaces is created empty (switching to it
--- with nothing on it). The on_created_empty workspace rule is deprecated in
--- favour of handling the "workspace.created" event. The event also fires when a
--- workspace is created by moving a window onto it, hence the is_empty check.
-local autostart_on_empty = {
+-- Launch an app when a workspace is created empty (e.g. by switching to it).
+-- Replaces the deprecated `on_created_empty` workspace rule. The exec rule
+-- pins the new window to that workspace, like the old rule did.
+local workspace_autostart = {
   ["1"] = "ghostty",
   ["2"] = "brave",
   ["4"] = "fastmail",
   ["5"] = "signal-desktop",
+  ["9"] = "claude-desktop",
 }
 
 hl.on("workspace.created", function(ws)
-  local cmd = autostart_on_empty[ws.name]
-  if cmd and ws.is_empty and not ws.special then
+  if not ws.is_empty then return end
+  local cmd = workspace_autostart[ws.name]
+  if cmd then
     hl.exec_cmd(cmd, { workspace = ws.name })
   end
 end)
-
 -- No border on a tiled window when it is the only one on its workspace
 -- (w[tv1] = one tiled, visible window). Floating windows keep their border.
 hl.window_rule({
@@ -525,6 +772,8 @@ hl.bind("SUPER + P",         hl.dsp.window.pseudo())       -- dwindle
 
 -- Rotate the active window through the layout: swap it with the next/previous window
 -- (SUPER+SHIFT+arrows still swap with a neighbour in a direction)
+-- Swap mode: the windows get numbers; press two and they change places
+hl.bind("SUPER + A",         hl.dsp.exec_cmd(QS .. "swap toggle"))
 hl.bind("SUPER + R",         hl.dsp.window.swap({ next = true }))
 hl.bind("SUPER + SHIFT + R", hl.dsp.window.swap({ prev = true }))
 
@@ -536,9 +785,25 @@ hl.bind("SUPER + down",  hl.dsp.focus({ direction = "down" }))
 
 -- Switch workspaces with ALT + [0-9] (keycodes 10-19)
 -- Move active window to a workspace with ALT + SHIFT + [0-9]
+-- (An experiment.) The number counts along the workspaces in the bar: with 1,
+-- 2 and 9 open, ALT + 3 is workspace 9. A number past the end of the bar is
+-- the workspace of that number, as before: ALT + 4 there opens workspace 4
+-- (after which it is the third in the bar, and 9 the fourth).
+local function listed(n)
+  local monitor = hl.get_active_monitor()
+  local ids = {}
+  for _, ws in ipairs(hl.get_workspaces()) do
+    if ws.id and ws.id > 0 and not ws.special
+        and (not ws.monitor or not monitor or ws.monitor.name == monitor.name) then
+      ids[#ids + 1] = ws.id
+    end
+  end
+  table.sort(ids)
+  return ids[n] or n
+end
 for i = 1, 10 do
-  hl.bind("ALT + code:" .. (i + 9),         hl.dsp.focus({ workspace = i }))
-  hl.bind("ALT + SHIFT + code:" .. (i + 9), hl.dsp.window.move({ workspace = i }))
+  hl.bind("ALT + code:" .. (i + 9),         function() hl.dispatch(hl.dsp.focus({ workspace = listed(i) })) end)
+  hl.bind("ALT + SHIFT + code:" .. (i + 9), function() hl.dispatch(hl.dsp.window.move({ workspace = listed(i) })) end)
 end
 
 -- Swap active window with the one next to it with mainMod + SHIFT + arrow keys
@@ -566,34 +831,49 @@ hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 -- KEYBINDINGS - UTILITIES
 -- ================================
 
--- Trackpad toggle
+-- Trackpad toggle. The script turns the trackpad off with hl.device and notes
+-- it in /tmp/trackpad_state; read here, so that a reload of this file does
+-- not turn the trackpad back on behind its back.
+pcall(function()
+  local state = io.open("/tmp/trackpad_state")
+  if not state then return end
+  local off = state:read("l") == "false"
+  state:close()
+  if off then
+    hl.device({ name = "uniw0001:00-093a:0255-touchpad", enabled = false })
+    hl.config({ cursor = { invisible = true, no_warps = true } }) -- and no pointer either
+  end
+end)
 hl.bind("XF86TouchpadToggle", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"), { locked = true })
 hl.bind("SUPER + period", hl.dsp.exec_cmd("~/.config/hypr/scripts/trackpad-toggle.sh"))
 
 -- Launching
-hl.bind("SUPER + space", hl.dsp.exec_cmd('pkill wofi || wofi --show drun --style="$HOME/.config/farv/current/wofi-search.css"'))
+hl.bind("SUPER + space", hl.dsp.exec_cmd(QS .. "launcher toggle"))
 
 -- Clipboard history
-hl.bind("SUPER + v", hl.dsp.exec_cmd("~/.local/bin/clipboard-manager"))
-
--- Aesthetics
-hl.bind("SUPER + SHIFT + space", hl.dsp.exec_cmd("pkill -SIGUSR1 waybar"))
+hl.bind("SUPER + v", hl.dsp.exec_cmd(QS .. "clipboard toggle"))
 
 -- Notifications
-hl.bind("SUPER + comma", hl.dsp.exec_cmd("swaync-client --toggle-panel"))
+hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle"))
+
+-- The layout panel under the window title, opened to stay (again to close)
+hl.bind("SUPER + bracketright", hl.dsp.exec_cmd(QS .. "layout panel"))
 
 -- Screenshots
-hl.bind("Print", hl.dsp.exec_cmd("grimblast save area - | satty -f -"))
-hl.bind("SUPER + Print", hl.dsp.exec_cmd("grimblast save area - | satty -f - --copy-command /home/tmadsen/.local/bin/screenshot-base64-html"))
+-- Quickshell's screenshot tool: Print copies and saves, with Shift it opens the editor, with Super the editor copies HTML.
+hl.bind("Print", hl.dsp.exec_cmd(QS .. "screenshot take"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(QS .. "screenshot edit"))
+hl.bind("SUPER + Print", hl.dsp.exec_cmd(QS .. "screenshot html"))
 
 -- Smiley menu
-hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd("~/.local/bin/smiley-menu"))
+hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle"))
 
 -- Power menu
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-menu.sh"), { locked = true })
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-menu.sh"))
+local power_menu = QS .. "power toggle"
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power_menu), { locked = true })
+hl.bind("SUPER + Escape", peek_end("close", power_menu)) -- Escape during Super-Tab only ends that
 
--- Lock (through logind, so hypridle starts hyprlock the same way as on lid close / idle)
+-- Lock (through logind, so hypridle locks the same way as on lid close / idle: scripts/lock.sh)
 hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"))
 
 -- ================================
@@ -628,4 +908,71 @@ local ok, err = pcall(function()
 end)
 if not ok then
   print("farv theme override not applied: " .. tostring(err))
+end
+
+-- ================================
+-- ARRANGEMENTS
+-- ================================
+
+-- The layout chosen for each workspace in the bar (hover the window title),
+-- one "id layout [orientation]" per line, so that the choices survive a reload.
+pcall(function()
+  for line in io.lines((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/hypr-layouts") do
+    local id, layout, orientation = line:match("^(%d+)%s+(%a+)%s*(%a*)")
+    if id then
+      local rule = { workspace = id, layout = layout }
+      if orientation ~= "" then
+        rule.layout_opts = { orientation = orientation }
+      end
+      hl.workspace_rule(rule)
+    end
+  end
+end)
+
+-- ================================
+-- STYLE (farv)
+-- ================================
+
+-- Beside the colour theme farv keeps a style: the shape of things (see
+-- "farv style"). Its tokens, key = value lines in style.conf, are laid over
+-- the look set above. Without a style, or without a token, nothing changes.
+local style = {}
+pcall(function()
+  for line in io.lines(os.getenv("HOME") .. "/.config/farv/current-style/style.conf") do
+    local key, value = line:gsub("#.*$", ""):match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+    if key then
+      style[key] = value
+    end
+  end
+end)
+
+local look = { general = {}, decoration = {} }
+look.general.gaps_in = tonumber(style.gaps_in)
+look.general.gaps_out = tonumber(style.gaps_out)
+look.general.border_size = tonumber(style.border)
+-- windows may have a size of their own, apart from the panels
+look.decoration.rounding = tonumber(style.window_rounding) or tonumber(style.rounding)
+if style.corner == "cut" then
+  -- a straight line instead of a curve: the corners are sliced off
+  look.decoration.rounding_power = 1.0
+end
+if style.shadow == "1" then
+  -- wide and faint, so that windows seem to float a little above the wallpaper
+  look.decoration.shadow = { enabled = true, range = 24, render_power = 3, color = "rgba(00000055)" }
+end
+hl.config(look)
+
+-- Panels that are not fully solid show what is behind them, out of focus:
+-- the bar and what hangs under it, the notifications, the level indicator
+-- and the window switcher. Their shadows are fainter than ignore_alpha and
+-- stay clear.
+local solid = tonumber(style.opacity) or 1
+if solid < 1 then
+  hl.layer_rule({
+    name = "quickshell-glass",
+    match = { namespace = "^quickshell(:(toasts|osd|switcher))?$" },
+    blur = true,
+    blur_popups = true,
+    ignore_alpha = math.min(0.6, solid * 0.75),
+  })
 end

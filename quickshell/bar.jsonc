@@ -1,0 +1,159 @@
+{
+  // The Quickshell bar's modules (BarConfig.qml reads this). The layout is
+  // waybar's, which this file once was; only "custom/*" modules are shown.
+  "modules-left": [
+    "hyprland/workspaces"
+  ],
+  "modules-center": [
+    "hyprland/window"
+  ],
+  "modules-right": [
+    "custom/trackpad",
+    "custom/caffeine",
+    "custom/network",
+    "custom/headphones",
+    "custom/audio",
+    // "custom/cpu",   // hidden for now; config block below is kept
+    "custom/battery",
+    "custom/notification",   // where the bell goes; it has no script
+    "custom/clock",
+    "custom/hostname"
+  ],
+  "hyprland/workspaces": {
+    "on-click": "activate",
+    "format": "{icon}",
+    "format-icons": {
+      "default": "",
+      "1": "",
+      "2": "󰖟",
+      "3": "",
+      "4": "",
+      "5": "󰻞",
+      "6": "󰚺",
+      "7": "",
+      "8": "󰓇",
+      "9": "󱙺",
+      "11": "󰅣"
+    },
+    // Quickshell only: a workspace shows the icon of the app on it (the window
+    // used last there); the icons above are for workspaces with nothing known
+    // on them. "scale" evens out glyphs drawn larger than their neighbours.
+    "app-icons": [
+      { "class": "^(com\\.mitchellh\\.ghostty|alacritty|kitty|foot)$", "icon": "" },
+      { "class": "^brave-plex\\.", "icon": "󰚺", "scale": 0.8 },
+      { "class": "^brave-(www\\.)?youtube\\.com__", "icon": "" },
+      { "class": "^(messenger|brave-www\\.facebook\\.com__messages)", "icon": "󰈎" },
+      { "class": "^com\\.fastmail\\.", "icon": "" },
+      { "class": "^signal$", "icon": "󰻞" },
+      { "class": "^com\\.anthropic\\.claude$", "icon": "󱙺" },
+      { "class": "^drive$", "icon": "󰅣" },
+      { "class": "^spotify$", "icon": "󰓇" },
+      { "class": "^(org\\.gnome\\.)?nautilus$", "icon": "󰉋" },
+      { "class": "^(code|code-oss|codium)", "icon": "󰨞" },
+      { "class": "^(brave|firefox|chromium|google-chrome)", "icon": "󰖟" }
+    ],
+    "tooltips": {
+      "default": "Workspace {name}",
+      "1": "Terminal",
+      "2": "Browser",
+      "3": "Misc",
+      "4": "Mail",
+      "5": "Chat",
+      "6": "Plex",
+      "7": "YouTube",
+      "8": "Spotify",
+      "9": "Claude",
+      "11": "Drive"
+    },
+    // none: a workspace is in the bar only while it exists
+    "persistent-workspaces": {}
+  },
+  "hyprland/window": {
+    "format": "{title}",
+    "max-length": 80,
+    "separate-outputs": true,
+    "rewrite": {
+      "(.*) - Chromium": "$1",
+      "(.*) - Google Chrome": "$1",
+      "(.*) — Mozilla Firefox": "$1",
+      "(.*) - Visual Studio Code": "$1",
+      "(.*) - Sublime Text": "$1"
+    }
+  },
+  "custom/cpu": {
+    "exec": "~/dotfiles/quickshell/modules/cpu.py",
+    "return-type": "json",
+    "format": "{}",
+    "format-alt": "{alt}",
+    "format-alt-click": "click-right",
+    "on-click": "ghostty --class=TUI.float.large -e btop",
+    "tooltip": true
+  },
+  "custom/clock": {
+    "exec": "~/dotfiles/quickshell/modules/clock.py",
+    "return-type": "json",
+    "format": "{}",
+    "format-alt": "{alt}",
+    "format-alt-click": "click-right",
+    "on-click": "~/dotfiles/quickshell/modules/fastmail-calendar.sh",
+    "tooltip": true
+  },
+  "custom/network": {
+    "exec": "~/dotfiles/quickshell/modules/net.py",
+    "return-type": "json",
+    "format": "{}",
+    "format-alt": "{alt}",
+    "format-alt-click": "click-right",
+    "on-click": "ghostty --class=TUI.float -e impala",
+    "tooltip": true
+  },
+  "custom/battery": {
+    "exec": "~/dotfiles/quickshell/modules/battery.py",
+    "return-type": "json",
+    "format": "{}",
+    "format-alt": "{alt}",
+    "format-alt-click": "click-right",
+    "tooltip": true
+  },
+  "custom/audio": {
+    "exec": "~/dotfiles/quickshell/modules/audio.py",
+    "return-type": "json",
+    "format": "{}",
+    "on-click": "ghostty --class=TUI.float -e wiremix",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-middle": "~/dotfiles/quickshell/modules/audio.py --cycle-output",
+    "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "tooltip": true
+  },
+  "custom/headphones": {
+    "exec": "~/dotfiles/quickshell/modules/headphones.py",
+    "return-type": "json",
+    "interval": 30,
+    "format": "{}",
+    "on-click": "~/dotfiles/quickshell/modules/headphones.py --connect",
+    "tooltip": true
+  },
+  "custom/caffeine": {
+    "exec": "~/dotfiles/quickshell/modules/caffeine.sh status",
+    "return-type": "json",
+    "interval": 30,
+    "format": "{}",
+    "on-click": "~/dotfiles/quickshell/modules/caffeine.sh toggle",
+    "tooltip": true
+  },
+  "custom/trackpad": {
+    "exec": "~/dotfiles/quickshell/modules/trackpad-status.sh",
+    "return-type": "json",
+    "interval": "once",
+    "on-click": "~/.config/hypr/scripts/trackpad-toggle.sh",
+    "tooltip": true
+  },
+  "custom/hostname": {
+    "exec": "~/dotfiles/quickshell/modules/host.py",
+    "return-type": "json",
+    "format": "{}",
+    "on-click": "~/dotfiles/quickshell/modules/host.py --click",
+    "tooltip": true
+  }
+}

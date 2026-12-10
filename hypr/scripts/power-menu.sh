@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Wofi power menu for Hyprland: quick toggles (with live state), status lines
-# that double as shortcuts, and the power actions last so a mis-click lands
-# on something harmless. Run with --list to print the entries without wofi.
+# The entries of the Quickshell bar's system panel: quick toggles (with live
+# state), status lines that double as shortcuts, and the power actions last.
+# Prints "section<TAB>label<TAB>command" per entry; --list prints the labels.
 
-WB=~/.config/waybar
+WB=~/dotfiles/quickshell/modules
 SC=~/.config/hypr/scripts
 
 labels=()
-declare -A actions
-add() { labels+=("$1"); actions["$1"]="$2"; }
+declare -A actions sections
+section=toggle
+add() { labels+=("$1"); actions["$1"]="$2"; sections["$1"]=$section; }
 
 # ---------------------------------------------------------------- hardware
 # The same script serves the laptop and the desktop: laptop-only entries are
@@ -26,10 +27,14 @@ else
     add "󰛊 Caffeine off"           "$WB/caffeine.sh on"
 fi
 
-if [ "$(swaync-client -D 2>/dev/null)" = "true" ]; then
-    add "󰂛 Do not disturb on"      "swaync-client -d"
-else
-    add "󰂚 Do not disturb off"     "swaync-client -d"
+# Do not disturb is Quickshell's: it shows the notifications.
+QS="quickshell ipc -p $HOME/dotfiles/quickshell call notifications"
+dnd=$(timeout 1 $QS dndState 2>/dev/null)
+toggle_dnd="$QS dnd"
+if [ "$dnd" = "true" ]; then
+    add "󰂛 Do not disturb on"      "$toggle_dnd"
+elif [ "$dnd" = "false" ]; then
+    add "󰂚 Do not disturb off"     "$toggle_dnd"
 fi
 
 if ! $has_touchpad; then
@@ -63,6 +68,7 @@ elif grep -q 'Powered: no' <<<"$bt"; then
     add "󰂲 Bluetooth off"          "bluetoothctl power on"
 fi
 
+section=status
 add "󰏘 Theme: $(farv current 2>/dev/null || echo '?')"   "setsid -f $WB/theme.py --pick"
 
 # ---------------------------------------------------------------- status
@@ -70,7 +76,7 @@ if $has_battery; then
     add "$("$WB/battery.py" brief 2>/dev/null || echo '󰁹 Battery')"   "setsid -f ghostty --class=TUI.float.info -e bash -c '$WB/battery.py info; read -rsn1'"
 fi
 
-netact=":"; $has_wifi && netact="setsid -f alacritty --class=Impala -e impala"
+netact=":"; $has_wifi && netact="setsid -f ghostty --class=TUI.float -e impala"
 dev=$(ip -j route show default 2>/dev/null | python3 -c 'import json,sys; r=json.load(sys.stdin); print(min(r, key=lambda x: x.get("metric",0))["dev"] if r else "")' 2>/dev/null)
 if [ -z "$dev" ]; then
     add "󰖪 Offline"                "$netact"
@@ -91,7 +97,8 @@ if [ "$status" = "Playing" ] || [ "$status" = "Paused" ]; then
 fi
 
 # ---------------------------------------------------------------- power
-add "󰌾 Lock"                       "hyprlock"
+section=power
+add "󰌾 Lock"                       "loginctl lock-session"
 if logind_can CanSuspendThenHibernate; then
     add "⏾ Suspend"                    "systemctl suspend-then-hibernate"   # s2idle, hibernates after 2h on battery (see arch/hibernation)
 elif logind_can CanSuspend; then
@@ -109,5 +116,6 @@ if [ "$1" = "--list" ]; then
     exit 0
 fi
 
-chosen=$(printf '%s\n' "${labels[@]}" | wofi --dmenu --prompt "Power Menu" --style="$HOME/.config/farv/current/wofi-search.css")
-[ -n "$chosen" ] && [ -n "${actions[$chosen]}" ] && eval "${actions[$chosen]}"
+for label in "${labels[@]}"; do
+    printf '%s\t%s\t%s\n' "${sections[$label]}" "$label" "${actions[$label]}"
+done
