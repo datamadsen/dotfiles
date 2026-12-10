@@ -860,9 +860,9 @@ hl.bind("SUPER + comma", hl.dsp.exec_cmd(QS .. "notifications toggle"))
 hl.bind("SUPER + bracketright", hl.dsp.exec_cmd(QS .. "layout panel"))
 
 -- Screenshots
--- Quickshell's screenshot tool: Print copies and saves, with Shift it opens the editor, with Super the editor copies HTML.
-hl.bind("Print", hl.dsp.exec_cmd(QS .. "screenshot take"))
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd(QS .. "screenshot edit"))
+-- Quickshell's screenshot tool: Print opens the editor, with Shift it copies and saves straight away, with Super the editor copies HTML.
+hl.bind("Print", hl.dsp.exec_cmd(QS .. "screenshot edit"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(QS .. "screenshot take"))
 hl.bind("SUPER + Print", hl.dsp.exec_cmd(QS .. "screenshot html"))
 
 -- Smiley menu

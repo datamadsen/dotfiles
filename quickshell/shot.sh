@@ -3,7 +3,7 @@
 # frozen picture of the screen and does what was asked with it.
 #   shot.sh <frozen picture> <x> <y> <width> <height> <copy|edit|html>
 #     copy   save under Pictures/Screenshots, put on the clipboard, say so
-#     edit   open in satty to draw on
+#     edit   open in satty to draw on; Escape copies the picture and closes
 #     html   open in satty; its copy button gives an <img> tag with the picture inside
 src=$1 x=$2 y=$3 w=$4 h=$5 then=$6
 
@@ -36,6 +36,8 @@ edit | html)
     if [ "$then" = html ]; then
         exec satty -f "$out" --copy-command "$(dirname "$(readlink -f "$0")")/copy-as-html.sh"
     fi
-    exec satty -f "$out"
+    # Escape means "no markup": it copies the picture as it stands and closes.
+    # wl-copy does the copying, so the clipboard outlives the editor.
+    exec satty -f "$out" --copy-command wl-copy --actions-on-escape save-to-clipboard,exit
     ;;
 esac
