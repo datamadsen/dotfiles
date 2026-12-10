@@ -102,6 +102,21 @@ else
     ok "no style chosen: the plain square look applies (pick one in the launcher)"
 fi
 
+# A pinned wallpaper is put back by a farv script, after each theme change.
+# A small file of its own and not a link: farv looks for the scripts to run
+# after "farv background set" with "find -type f", which passes links by.
+PIN_HOOK="$HOME/.config/farv/themes/pinned-wallpaper.sh"
+PIN_BODY="#!/bin/sh
+exec \"$SHELL_DIR/pinned-wallpaper.sh\" \"\$@\""
+if [ -f "$PIN_HOOK" ] && [ ! -L "$PIN_HOOK" ] && [ -x "$PIN_HOOK" ] && [ "$(cat "$PIN_HOOK")" = "$PIN_BODY" ]; then
+    ok "pinned wallpapers survive a theme change"
+elif $check; then
+    todo "$PIN_HOOK is missing: a pinned wallpaper would not survive a theme change"
+else
+    mkdir -p "$(dirname "$PIN_HOOK")" && rm -f "$PIN_HOOK" && printf '%s\n' "$PIN_BODY" > "$PIN_HOOK" && chmod +x "$PIN_HOOK" \
+        && did "wrote $PIN_HOOK" || todo "could not write $PIN_HOOK"
+fi
+
 # ----------------------------------------------------------------- folders
 # A folder opened from the launcher (or anywhere) goes to the file manager.
 say "Folders"

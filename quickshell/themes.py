@@ -112,7 +112,13 @@ def main():
         return
     # the small copies there are: wallpaper -> its small copy
     thumbs = {p: str(t) for p in paths if (t := thumb(p)) and t.exists()}
-    print(json.dumps({"themes": themes, "background": background, "thumbs": thumbs}))
+    # the listed pictures that are the pinned one (see pinned-wallpaper.sh)
+    try:
+        pin = os.path.realpath(os.readlink(CURRENT.parent / "pinned-background"))
+        pinned = [p for p in paths if os.path.realpath(p) == pin]
+    except OSError:
+        pinned = []
+    print(json.dumps({"themes": themes, "background": background, "thumbs": thumbs, "pinned": pinned}))
 
 
 if __name__ == "__main__":

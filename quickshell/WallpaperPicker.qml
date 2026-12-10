@@ -8,6 +8,8 @@ import Quickshell.Wayland
 // of a file name), Enter sets the wallpaper and closes, Escape closes. A click
 // sets it and leaves the chooser open, so several can be tried.
 // A wallpaper of another theme joins the theme in use (see wallpaper.sh).
+// Ctrl+P pins the wallpaper on the desktop, so that it stays when the theme
+// changes; setting another one moves the pin (see pinned-wallpaper.sh).
 PanelWindow {
     id: root
 
@@ -15,6 +17,7 @@ PanelWindow {
     property var themes: []
     property string background: ""   // file name of the wallpaper in use
     property var thumbs: ({})        // wallpaper -> its small copy, where there is one
+    property var pinned: []          // the listed pictures that are the pinned one
     property string filter: ""
     property int index: 0            // position in "papers"
     property bool startOnCurrent: false
@@ -61,7 +64,13 @@ PanelWindow {
     readonly property var selected: papers[index] ?? null
 
     function inUse(paper) {
-        return paper.theme.current && paper.name === background;
+        // a pinned one may be of another theme, and is then not among this theme's
+        return pinned.includes(paper.path) || (paper.theme.current && paper.name === background);
+    }
+
+    function togglePin() {
+        Quickshell.execDetached([Quickshell.shellPath("pinned-wallpaper.sh"), "toggle"]);
+        pinRefresh.restart();
     }
 
     function show() {
@@ -156,6 +165,7 @@ PanelWindow {
                     root.themes = data.themes;
                     root.background = data.background;
                     root.thumbs = data.thumbs ?? {};
+                    root.pinned = data.pinned ?? [];
                     // stay on the same picture, or start on the one in use
                     const at = root.papers.findIndex(p => kept ? p.path === kept : root.inUse(p));
                     root.index = Math.max(0, at);
@@ -185,6 +195,13 @@ PanelWindow {
     Timer {
         id: refresh
         interval: 1200
+        onTriggered: loader.running = true
+    }
+
+    // after pinning: nothing to wait for but the link itself
+    Timer {
+        id: pinRefresh
+        interval: 150
         onTriggered: loader.running = true
     }
 
@@ -271,6 +288,8 @@ PanelWindow {
                     for (let i = 0; i < 3; i++) root.move(0, 1);
                 else if (event.key === Qt.Key_PageUp)
                     for (let i = 0; i < 3; i++) root.move(0, -1);
+                else if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier))
+                    root.togglePin();
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     root.apply(root.selected);
                     root.close();
@@ -473,7 +492,7 @@ PanelWindow {
                                     Text {
                                         id: usedText
                                         anchors.centerIn: parent
-                                        text: "in use"
+                                        text: card.paper && root.pinned.includes(card.paper.path) ? "pinned" : "in use"
                                         color: Theme.base
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontSize - 5
@@ -547,10 +566,12 @@ PanelWindow {
             y: parent.height - 45
             height: 45
             verticalAlignment: Text.AlignVCenter
-            text: !root.selected ? ""
+            text: (!root.selected ? ""
                 : root.inUse(root.selected) ? "on the desktop now"
+                : root.pinned.length ? "Enter sets and pins it"
                 : root.selected.theme.current ? "Enter sets it"
-                : "Enter sets it · it joins " + (root.currentTheme?.name ?? "this theme") + "'s wallpapers"
+                : "Enter sets it · it joins " + (root.currentTheme?.name ?? "this theme") + "'s wallpapers")
+                + (root.pinned.length ? " · pinned, Ctrl+P unpins" : " · Ctrl+P pins the one on the desktop")
             color: Theme.dim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 3
