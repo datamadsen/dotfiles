@@ -119,6 +119,24 @@ ShellRoot {
                 return t;
             }
 
+            // The scratch (special) workspace lies over the others when it is
+            // out: Hyprland tells when it comes and goes, per monitor.
+            readonly property var monitor: Hyprland.monitorFor(modelData)
+            property string special: monitor?.lastIpcObject?.specialWorkspace?.name ?? ""
+            readonly property bool scratchOut: special === "special:scratch"
+
+            Connections {
+                target: Hyprland
+
+                function onRawEvent(event) {
+                    if (event.name !== "activespecial")
+                        return;
+                    const cut = event.data.lastIndexOf(",");
+                    if (event.data.slice(cut + 1) === bar.monitor?.name)
+                        bar.special = event.data.slice(0, cut);
+                }
+            }
+
             screen: modelData
             anchors {
                 top: true
@@ -149,7 +167,7 @@ ShellRoot {
             }
 
             Island {
-                visible: Style.floatingBar && bar.title !== ""
+                visible: Style.floatingBar && (bar.title !== "" || bar.scratchOut)
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: bar.inset
                 width: center.textWidth + 44
@@ -163,6 +181,7 @@ ShellRoot {
                 width: parent.width * 0.45
                 height: bar.strip
                 title: bar.title
+                scratch: bar.scratchOut
                 popup: layoutPanel
             }
 
