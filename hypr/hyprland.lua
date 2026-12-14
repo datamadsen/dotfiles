@@ -754,30 +754,59 @@ hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(browser)) -- a new browser window, 
 -- whatever else is open and wherever it is in the bar. The app is started
 -- when it is not there (an empty workspace that is new starts its own, see
 -- the auto-start above). A second press while it starts does not start another.
+-- The third entry is the app's launcher entry (its .desktop name): started
+-- from the launcher, an app with a home goes there as well (launch_place below).
 local places = {
-  C = { "1", "ghostty" },            -- console
-  B = { "2", "brave" },
-  I = { "4", "fastmail" },           -- inbox
-  G = { "5", "signal-desktop" },
-  K = { "6", "gtk-launch Plex" },    -- (L locks the screen)
-  Y = { "7", "gtk-launch YouTube" },
-  M = { "8", "spotify" },            -- music
-  X = { "9", "claude-desktop" },
-  D = { "11", "gtk-launch Drive" },
+  C = { "1", "ghostty", "com.mitchellh.ghostty" },   -- console
+  B = { "2", "brave", "brave-browser" },
+  I = { "4", "fastmail", "com.fastmail.Fastmail" },  -- inbox
+  G = { "5", "signal-desktop", "signal" },
+  K = { "6", "gtk-launch Plex", "Plex" },            -- (L locks the screen)
+  Y = { "7", "gtk-launch YouTube", "YouTube" },
+  M = { "8", "spotify", "spotify" },                 -- music
+  X = { "9", "claude-desktop", "com.anthropic.Claude" },
+  D = { "11", "gtk-launch Drive", "Drive" },
 }
 local starting = {}
+-- Go to a home workspace and start its app there. From a key (always = false)
+-- only when the workspace is empty; from the launcher (always = true), which
+-- asks only when the app has no window, also beside whatever else is there.
+local function go_place(name, start, always)
+  local there = hl.get_workspace(name)
+  hl.dispatch(hl.dsp.focus({ workspace = name }))
+  local wanted
+  if there then
+    wanted = always or there.is_empty
+  else
+    wanted = not workspace_autostart[name]   -- new and empty: the auto-start has it
+  end
+  if wanted and not starting[name] then
+    starting[name] = true
+    hl.timer(function() starting[name] = nil end, { timeout = 5000, type = "oneshot" })
+    hl.exec_cmd(start, { workspace = name })
+  end
+end
+local by_entry = {}
 for key, place in pairs(places) do
   local name, start = place[1], place[2]
-  hl.bind("SUPER + " .. key, function()
-    local there = hl.get_workspace(name)
-    hl.dispatch(hl.dsp.focus({ workspace = name }))
-    local wanted = there and there.is_empty or not there and not workspace_autostart[name]
-    if wanted and not starting[name] then
-      starting[name] = true
-      hl.timer(function() starting[name] = nil end, { timeout = 5000, type = "oneshot" })
-      hl.exec_cmd(start, { workspace = name })
-    end
-  end)
+  by_entry[place[3]] = place
+  hl.bind("SUPER + " .. key, function() go_place(name, start, false) end)
+end
+
+-- For the launcher (hyprctl eval): start the app of this launcher entry at its home.
+function launch_place(entry)
+  local place = by_entry[entry]
+  if place then go_place(place[1], place[2], true) end
+end
+
+-- The launcher reads which entries have a home from this file.
+do
+  local dir = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+  local file = io.open(dir .. "/hypr-places", "w")
+  if file then
+    for entry in pairs(by_entry) do file:write(entry, "\n") end
+    file:close()
+  end
 end
 
 -- ================================

@@ -410,12 +410,27 @@ PanelWindow {
         close();
     }
 
-    function launch(entry) {
+    // Launcher entries of the apps that have a home workspace (written by
+    // hyprland.lua, see its places): those start there, as their Super+letter
+    // does, unless another window of a running one was asked for.
+    property var homes: []
+
+    FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/hypr-places"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.homes = text().split("\n").filter(line => line)
+    }
+
+    function launch(entry, here) {
         const next = Object.assign({}, counts);
         next[entry.id] = (next[entry.id] ?? 0) + 1;
         counts = next;
         store.setText(JSON.stringify(next));
-        if (entry.runInTerminal)
+        if (!here && homes.includes(entry.id))
+            Quickshell.execDetached(["hyprctl", "eval", 'launch_place("' + entry.id + '")']);
+        else if (entry.runInTerminal)
             Quickshell.execDetached([terminal, "-e"].concat(entry.command));
         else
             entry.execute();
@@ -442,7 +457,7 @@ PanelWindow {
             const win = item.wins[winIndex % item.wins.length];
             leaveThen(() => Desk.focusWindow(win));
         } else if (item.entry) {
-            leaveThen(() => launch(item.entry));
+            leaveThen(() => launch(item.entry, item.wins.length > 0));
         }
     }
 
