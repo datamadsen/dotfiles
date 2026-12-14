@@ -9,11 +9,12 @@ Item {
     required property string title
     property var popup: null
     property bool scratch: false
-    readonly property real textWidth: line.width
+    property real maxWidth: 400    // the room there is between the workspaces and the modules
+
+    width: line.width
 
     Row {
         id: line
-        anchors.centerIn: parent
         height: parent.height
         spacing: 10
 
@@ -41,7 +42,7 @@ Item {
             id: label
             visible: root.title !== ""
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, root.width - (root.scratch ? tag.width + 21 : 0))
+            width: Math.min(implicitWidth, root.maxWidth - (root.scratch ? tag.width + 21 : 0))
             text: root.title
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -53,7 +54,7 @@ Item {
 
     MouseArea {
         anchors.centerIn: parent
-        width: line.width + 24
+        width: root.width + 24
         height: parent.height
         hoverEnabled: true
         onEntered: root.popup?.show(root)

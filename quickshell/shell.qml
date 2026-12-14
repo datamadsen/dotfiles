@@ -166,19 +166,32 @@ ShellRoot {
                 peek: peekPopup
             }
 
+            // The window title sits in the middle of the screen, and has all
+            // the room between the workspaces and the modules: a title
+            // long enough to look lopsided there (less than half the room on
+            // one side as on the other) sits midway between the two instead,
+            // and only one too long for the room is cut short.
+            readonly property int titlePad: 22                          // around the title, inside its island
+            readonly property int titleGap: Math.max(bar.inset, 8)      // between its island and the others
+            readonly property real titleFrom: (Style.floatingBar ? bar.inset + switcher.width + 22 : switcher.x + switcher.width) + titleGap + titlePad
+            readonly property real titleTo: (Style.floatingBar ? bar.width - bar.inset - (modules.width + 15 + bar.startRoom) : modules.x) - titleGap - titlePad
+
             Island {
                 visible: Style.floatingBar && (bar.title !== "" || bar.scratchOut)
-                anchors.horizontalCenter: parent.horizontalCenter
+                x: center.x - bar.titlePad
                 y: bar.inset
-                width: center.textWidth + 44
+                width: center.width + 2 * bar.titlePad
                 height: bar.strip
             }
 
             Center {
                 id: center
-                anchors.horizontalCenter: parent.horizontalCenter
+                readonly property real middle: (bar.width - width) / 2
+                readonly property real before: middle - bar.titleFrom               // the room on each side of it there
+                readonly property real after: bar.titleTo - middle - width
+                x: Math.round(Math.min(before, after) >= Math.max(before, after) / 2 ? middle : (bar.titleFrom + bar.titleTo - width) / 2)
                 y: bar.inset
-                width: parent.width * 0.45
+                maxWidth: Math.max(0, bar.titleTo - bar.titleFrom)
                 height: bar.strip
                 title: bar.title
                 scratch: bar.scratchOut
