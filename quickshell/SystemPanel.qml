@@ -1,10 +1,12 @@
 import QtQuick
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 // Everything about this machine in one panel under the computer item: which
-// machine it is, volume and brightness, the toggles, how full memory and the
+// machine it is, volume and brightness, the toggles, where sound plays and
+// which Bluetooth devices are connected, how full memory and the
 // disks are and whether anything needs a look, and the power actions.
 // The toggles, status rows and power actions come from the same script as the
 // wofi menu (hypr/scripts/power-menu.sh --tsv); the machine facts from host.py.
@@ -24,6 +26,13 @@ BarPopup {
     readonly property var powers: entries.filter(e => e.section === "power")
     readonly property var risky: ["Reboot", "Shutdown", "Logout"]
     readonly property var sink: Pipewire.defaultAudioSink
+    // every place sound can go, and the Bluetooth devices connected now
+    readonly property var outputs: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
+    readonly property var paired: Bluetooth.devices.values.filter(d => d.connected)
+
+    function deviceIcon(kind) {
+        return String.fromCodePoint(/audio|head/.test(kind) ? 0xF02CB : /keyboard/.test(kind) ? 0xF030C : /mouse/.test(kind) ? 0xF037D : 0xF00AF);
+    }
 
     readonly property var real: (sys?.addresses ?? []).filter(a => !a.virtual)
     readonly property int virtualCount: (sys?.addresses ?? []).length - real.length
@@ -277,6 +286,62 @@ BarPopup {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // ---- where sound plays, and what is connected ----
+    Rule {
+        visible: devices.visible
+    }
+
+    Column {
+        id: devices
+
+        width: parent.width
+        visible: root.outputs.length > 0 || root.paired.length > 0
+
+        Text {
+            visible: root.outputs.length > 0
+            text: "Sound plays on"
+            bottomPadding: 2
+            x: 4
+            color: Theme.dim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize - 4
+        }
+
+        Repeater {
+            model: root.outputs
+
+            DeviceRow {
+                icon: String.fromCodePoint(modelData.name.startsWith("bluez") ? 0xF02CB : 0xF057E)
+                name: modelData.description || modelData.nickname || modelData.name
+                current: modelData === root.sink
+                note: current ? "playing here" : ""
+                clickable: !current
+                onChosen: Pipewire.preferredDefaultAudioSink = modelData
+            }
+        }
+
+        Text {
+            visible: root.paired.length > 0
+            text: "Bluetooth"
+            topPadding: root.outputs.length > 0 ? 10 : 0
+            bottomPadding: 2
+            x: 4
+            color: Theme.dim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize - 4
+        }
+
+        Repeater {
+            model: root.paired
+
+            DeviceRow {
+                icon: root.deviceIcon(modelData.icon)
+                name: modelData.name
+                note: modelData.batteryAvailable ? Math.round(modelData.battery * 100) + "%" : "connected"
             }
         }
     }
