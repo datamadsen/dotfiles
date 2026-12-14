@@ -21,6 +21,8 @@ Singleton {
     signal storeRequested()
     signal launcherRequested()      // the bar's start button was clicked
     property bool launcherOpen: false
+    // Alt is held: the bar numbers its workspaces, as Alt + a number counts them
+    property bool numbersShown: false
     // the system panel with its volume and brightness sliders is showing
     property bool levelsOpen: false
 

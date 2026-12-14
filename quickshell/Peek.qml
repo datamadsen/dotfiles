@@ -61,15 +61,25 @@ PopupWindow {
         shown = true;
     }
 
-    // From the keyboard (Super-Tab): on to the next workspace along the bar,
-    // or back with -1, starting from the one on screen. The peek stays open
-    // until the key is let go (commit) or Escape is pressed (close).
+    // From the keyboard (Super-Tab): on to the workspace used before this
+    // one, then the one before that, and so on to those not used at all (in
+    // the order of the bar); back again with -1. A single Tab so goes to and
+    // fro between two workspaces. The order is settled at the first Tab. The
+    // peek stays open until the key is let go (commit) or Escape is pressed
+    // (close).
+    property var order: []
+
     function step(by) {
         if (!ids.length)
             return;
-        const i = ids.indexOf(keyed ? wsId : switcher.activeId);
+        if (!keyed) {
+            const recent = Desk.windows.map(t => t.workspace?.id ?? -1);
+            order = [...new Set([switcher.activeId].concat(recent, ids))].filter(id => ids.includes(id));
+        }
+        const n = order.length;
+        const i = order.indexOf(keyed ? wsId : switcher.activeId);
         keyed = true;
-        pin(ids[(((i < 0 ? 0 : i + by) % ids.length) + ids.length) % ids.length]);
+        pin(order[(((i < 0 ? 0 : i + by) % n) + n) % n]);
     }
 
     function commit() {

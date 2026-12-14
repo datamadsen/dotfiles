@@ -47,6 +47,7 @@ Item {
             Item {
                 id: button
                 required property int modelData
+                required property int index
                 readonly property var ws: Hyprland.workspaces.values.find(w => w.id === modelData) ?? null
 
                 width: icon.implicitWidth + 12
@@ -61,6 +62,23 @@ Item {
                     font.family: Theme.font
                     font.pixelSize: Math.round(Theme.fontSize * Desk.workspaceIconScale(button.modelData))
                     Behavior on opacity { NumberAnimation { duration: 150 } }
+                }
+
+                // the number Alt goes here with, while Alt is held: the place
+                // in the bar, the tenth being 0
+                Text {
+                    visible: opacity > 0
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: 1
+                    anchors.bottomMargin: Style.soft ? 3 : 6
+                    text: (button.index + 1) % 10
+                    color: Theme.border
+                    opacity: Desk.numbersShown && button.index < 10 ? 1 : 0
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(Theme.fontSize * 0.62)
+                    font.bold: true
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                 }
 
                 Box {

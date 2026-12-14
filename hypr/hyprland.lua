@@ -443,9 +443,30 @@ hl.bind("ALT + SHIFT + Tab", switch("prev"))
 hl.bind("ALT + Alt_L",       switch_end("commit"), { release = true, transparent = true, ignore_mods = true })
 hl.bind("ALT + Escape",      switch_end("cancel"))
 
--- Super-Tab: through the workspaces, in the bar's live peek. Each Tab moves
--- the peek one workspace on (with Shift: back); letting go of Super goes to
--- the one shown, Escape stays put.
+-- Alt held for a moment: the bar numbers its workspaces, as Alt + a number
+-- counts them (see the binds further down). A quick Alt + key is over before
+-- the numbers would show. (64 and 108 are the Alt keys, as above)
+local alt_held, numbered = 0, false
+hl.on("input.keyboard.key", function(code, _, down)
+  if code ~= 64 and code ~= 108 then return end
+  alt_held = alt_held + 1
+  local mine = alt_held
+  if down == 1 then
+    hl.timer(function()
+      if mine == alt_held and not numbered then
+        numbered = true
+        hl.exec_cmd(QS .. "numbers on")
+      end
+    end, { timeout = 300, type = "oneshot" })
+  elseif numbered then
+    numbered = false
+    hl.exec_cmd(QS .. "numbers off")
+  end
+end)
+
+-- Super-Tab: through the workspaces, most recently used first, in the bar's
+-- live peek. Each Tab moves the peek one workspace on (with Shift: back);
+-- letting go of Super goes to the one shown, Escape stays put.
 local peeking = false
 local function peek(step)
   return function()
@@ -632,7 +653,7 @@ hl.window_rule({
 
 -- Google Drive: a Brave with its own profile and tabs (arch/applications/
 -- Drive.desktop), so documents open beside Drive. It lives on workspace 11:
--- past the ones with an Alt key, so it is reached from the launcher or the bar.
+-- past the ones with an Alt key, so it is reached with Super+D, the launcher or the bar.
 hl.window_rule({
   name = "drive-workspace",
   match = { class = "^drive$" },
@@ -722,16 +743,41 @@ local browser = "brave --new-window --ozone-platform=wayland"
 
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(terminal))
 hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus --new-window"))
-hl.bind("SUPER + B", hl.dsp.exec_cmd(browser))
-hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd(terminal .. " -e nvim"))
 hl.bind("SUPER + T", hl.dsp.exec_cmd("ghostty --command=~/.config/tmux/btop-tmux.sh --class=TUI.float.large"))
 
-hl.bind("SUPER + D", hl.dsp.exec_cmd(terminal .. " -e lazydocker"))
-hl.bind("SUPER + G", hl.dsp.exec_cmd("signal-desktop"))
 hl.bind("SUPER + slash", hl.dsp.exec_cmd("1password"))
+hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(browser)) -- a new browser window, here
 
-hl.bind("SUPER + X", hl.dsp.exec_cmd("claude-desktop"))
+-- Letter keys that go to a place: the workspace an app has as its home,
+-- whatever else is open and wherever it is in the bar. The app is started
+-- when it is not there (an empty workspace that is new starts its own, see
+-- the auto-start above). A second press while it starts does not start another.
+local places = {
+  C = { "1", "ghostty" },            -- console
+  B = { "2", "brave" },
+  I = { "4", "fastmail" },           -- inbox
+  G = { "5", "signal-desktop" },
+  K = { "6", "gtk-launch Plex" },    -- (L locks the screen)
+  Y = { "7", "gtk-launch YouTube" },
+  M = { "8", "spotify" },            -- music
+  X = { "9", "claude-desktop" },
+  D = { "11", "gtk-launch Drive" },
+}
+local starting = {}
+for key, place in pairs(places) do
+  local name, start = place[1], place[2]
+  hl.bind("SUPER + " .. key, function()
+    local there = hl.get_workspace(name)
+    hl.dispatch(hl.dsp.focus({ workspace = name }))
+    local wanted = there and there.is_empty or not there and not workspace_autostart[name]
+    if wanted and not starting[name] then
+      starting[name] = true
+      hl.timer(function() starting[name] = nil end, { timeout = 5000, type = "oneshot" })
+      hl.exec_cmd(start, { workspace = name })
+    end
+  end)
+end
 
 -- ================================
 -- KEYBINDINGS - MEDIA CONTROLS

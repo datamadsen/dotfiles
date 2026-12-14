@@ -13,6 +13,20 @@ ShellRoot {
     signal peekStepped(int by)     // Super-Tab: on (1) or back (-1) along the workspaces
     signal peekCommitted()         // Super let go: to the workspace shown
 
+    // While Alt is held (hyprland.lua tells): the workspaces show the number
+    // Alt goes to them with.
+    IpcHandler {
+        target: "numbers"
+
+        function on(): void {
+            Desk.numbersShown = true;
+        }
+
+        function off(): void {
+            Desk.numbersShown = false;
+        }
+    }
+
     // quickshell ipc -p <this dir> call peek open 4
     IpcHandler {
         target: "peek"
