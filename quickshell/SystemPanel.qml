@@ -42,8 +42,9 @@ BarPopup {
         if (!sys)
             return [];
         const rows = [];
-        if (sys.failed.length)
-            rows.push({ name: "services", value: sys.failed.length + " failed", detail: sys.failed.join(", "), warn: true });
+        // one row a failed unit, with the error it logged underneath
+        for (const f of sys.failures ?? sys.failed.map(unit => ({ unit: unit, why: "" })))
+            rows.push({ name: "services", value: f.unit.replace(/^user /, "").replace(/\.service$/, "") + " failed", detail: f.unit.startsWith("user ") ? "user service" : "system service", note: f.why, warn: true });
         if (sys.reboot)
             rows.push({ name: "kernel", value: "reboot needed", detail: "running " + (sys.versions[1] ?? ""), warn: true });
         if (sys.updates.count)
@@ -326,10 +327,10 @@ BarPopup {
                 required property var modelData
 
                 width: parent.width
-                height: concernValue.implicitHeight
+                height: concernValue.implicitHeight + (concernNote.visible ? concernNote.implicitHeight + 3 : 0)
 
                 Box {
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: concernValue.verticalCenter
                     width: 6
                     height: 6
                     radius: Style.pill(height)
@@ -356,6 +357,24 @@ BarPopup {
                     elide: Text.ElideRight
                     color: Theme.dim
                     opacity: 0.8
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 5
+                }
+
+                // why, in the unit's own words
+                Text {
+                    id: concernNote
+                    visible: text !== ""
+                    x: 18
+                    width: parent.width - x
+                    anchors.top: concernValue.bottom
+                    anchors.topMargin: 3
+                    text: concern.modelData.note ?? ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    color: Theme.dim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 5
                 }

@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import socket
+import shlex
 import subprocess
 import sys
 import threading
@@ -157,6 +158,28 @@ def failed_units():
         text = run(["systemctl", *scope, "--failed", "--no-legend", "--plain"])
         out += [(("user " if scope else "") + l.split()[0]) for l in text.splitlines() if l.strip()]
     return out
+
+
+def unit_scope(name):
+    """A name from failed_units() as (systemctl scope flags, unit)."""
+    return (["--user"], name[5:]) if name.startswith("user ") else ([], name)
+
+
+def failure_reason(name):
+    """The last thing the unit itself logged before it failed, which is
+    usually the actual error; systemd's own lines only say that it failed."""
+    scope, unit = unit_scope(name)
+    text = run(["journalctl", *scope, "-u", unit, "-n", "20", "-o", "json", "--no-pager"])
+    for line in reversed(text.splitlines()):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        message = entry.get("MESSAGE")
+        if entry.get("SYSLOG_IDENTIFIER") != "systemd" and isinstance(message, str) and message.strip():
+            return message.strip()
+    result = run(["systemctl", *scope, "show", "-p", "Result", "--value", unit]).strip()
+    return f"no log output (result: {result})" if result else ""
 
 
 def reboot_needed():
@@ -314,6 +337,7 @@ def build():
             "disks": [{"mount": m, "used": u, "total": t, "warn": u / t * 100 >= DISK_WARN_PCT} for m, u, t in disk_list],
             "updates": {"count": count, "names": names, "last": last},
             "failed": failed,
+            "failures": [{"unit": f, "why": failure_reason(f)} for f in failed],
             "reboot": reboot_needed(),
             "dotfiles": {"branch": df[0], "dirty": df[1], "ahead": df[2]} if df else None,
             "action": hint.replace("click to ", ""),
@@ -322,9 +346,17 @@ def build():
 
 
 def click(dry_run):
-    if failed_units():
-        cmd = TERMINAL + ["sh", "-c",
-                          "systemctl --failed; echo; systemctl --user --failed; echo; "
+    failed = failed_units()
+    if failed:
+        # each failed unit with its state and its last log lines, which is
+        # where the reason is
+        steps = []
+        for name in failed:
+            scope, unit = unit_scope(name)
+            steps.append(" ".join(["SYSTEMD_COLORS=1", "systemctl", *scope, "status", "-l", "--no-pager", "-n", "25",
+                                   shlex.quote(unit)]))
+        cmd = TERMINAL + ["sh", "-c", "; echo; ".join(steps) + "; echo; "
+                          "echo 'once fixed: systemctl [--user] restart <unit>, or reset-failed to dismiss'; "
                           "echo 'press any key to close'; read -rsn1"]
     else:
         cmd = TERMINAL + ["sh", "-c", "yay -Syu; echo; echo 'press any key to close'; read -rsn1"]
