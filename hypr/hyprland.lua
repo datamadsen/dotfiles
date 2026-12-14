@@ -464,21 +464,22 @@ hl.on("input.keyboard.key", function(code, _, down)
   end
 end)
 
--- Super-Tab: through the workspaces, most recently used first, in the bar's
--- live peek. Each Tab moves the peek one workspace on (with Shift: back);
--- letting go of Super goes to the one shown, Escape stays put.
+-- Super-Tab: through the workspaces, most recently used first, in a row of
+-- live miniatures laid out in that order (WorkspaceSwitcher.qml). Each Tab
+-- moves one workspace on (with Shift: back); letting go of Super goes to the
+-- one framed, Escape stays put.
 local peeking = false
 local function peek(step)
   return function()
     peeking = true
-    hl.exec_cmd(QS .. "peek " .. step)
+    hl.exec_cmd(QS .. "workspaces " .. step)
   end
 end
 local function peek_end(how, otherwise)
   return function()
     if peeking then
       peeking = false
-      hl.exec_cmd(QS .. "peek " .. how)
+      hl.exec_cmd(QS .. "workspaces " .. how)
     elseif otherwise then
       hl.exec_cmd(otherwise)
     end
@@ -490,7 +491,7 @@ end
 hl.on("input.keyboard.key", function(code, _, down)
   if peeking and down == 0 and (code == 133 or code == 134) then
     peeking = false
-    hl.exec_cmd(QS .. "peek commit")
+    hl.exec_cmd(QS .. "workspaces commit")
   end
 end)
 hl.bind("SUPER + Tab",         peek("next"))
@@ -937,7 +938,7 @@ hl.bind("CTRL + ALT + SUPER + S", hl.dsp.exec_cmd(QS .. "emoji toggle"))
 -- Power menu
 local power_menu = QS .. "power toggle"
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power_menu), { locked = true })
-hl.bind("SUPER + Escape", peek_end("close", power_menu)) -- Escape during Super-Tab only ends that
+hl.bind("SUPER + Escape", peek_end("cancel", power_menu)) -- Escape during Super-Tab only ends that
 
 -- Lock (through logind, so hypridle locks the same way as on lid close / idle: scripts/lock.sh)
 hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"))

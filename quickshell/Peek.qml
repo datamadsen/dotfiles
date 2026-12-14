@@ -14,7 +14,6 @@ PopupWindow {
     property int wsId: -1
     property bool armed: false       // the pointer is on a workspace icon or on the popup
     property bool shown: false
-    property bool keyed: false       // being stepped through from the keyboard
     property var hoveredWindow: null
 
     readonly property real k: 0.4    // miniature size relative to the screen
@@ -48,8 +47,6 @@ PopupWindow {
 
     // Pointer left the icons or the popup.
     function release() {
-        if (keyed)
-            return;
         showDelay.stop();
         hideDelay.restart();
     }
@@ -61,40 +58,11 @@ PopupWindow {
         shown = true;
     }
 
-    // From the keyboard (Super-Tab): on to the workspace used before this
-    // one, then the one before that, and so on to those not used at all (in
-    // the order of the bar); back again with -1. A single Tab so goes to and
-    // fro between two workspaces. The order is settled at the first Tab. The
-    // peek stays open until the key is let go (commit) or Escape is pressed
-    // (close).
-    property var order: []
-
-    function step(by) {
-        if (!ids.length)
-            return;
-        if (!keyed) {
-            const recent = Desk.windows.map(t => t.workspace?.id ?? -1);
-            order = [...new Set([switcher.activeId].concat(recent, ids))].filter(id => ids.includes(id));
-        }
-        const n = order.length;
-        const i = order.indexOf(keyed ? wsId : switcher.activeId);
-        keyed = true;
-        pin(order[(((i < 0 ? 0 : i + by) % n) + n) % n]);
-    }
-
-    function commit() {
-        if (!keyed)
-            return;
-        Desk.goWorkspace(wsId);
-        close();
-    }
-
     function close() {
         showDelay.stop();
         hideDelay.stop();
         shown = false;
         armed = false;
-        keyed = false;
     }
 
     anchor.window: bar

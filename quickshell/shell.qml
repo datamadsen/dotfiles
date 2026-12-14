@@ -10,8 +10,6 @@ ShellRoot {
     id: shell
 
     signal peekRequested(int ws)   // 0 closes it
-    signal peekStepped(int by)     // Super-Tab: on (1) or back (-1) along the workspaces
-    signal peekCommitted()         // Super let go: to the workspace shown
 
     // While Alt is held (hyprland.lua tells): the workspaces show the number
     // Alt goes to them with.
@@ -38,17 +36,26 @@ ShellRoot {
         function close(): void {
             shell.peekRequested(0);
         }
+    }
+
+    // Super-Tab (hyprland.lua): through the workspaces, most recently used first
+    IpcHandler {
+        target: "workspaces"
 
         function next(): void {
-            shell.peekStepped(1);
+            workspaceSwitcher.step(1);
         }
 
         function prev(): void {
-            shell.peekStepped(-1);
+            workspaceSwitcher.step(-1);
         }
 
         function commit(): void {
-            shell.peekCommitted();
+            workspaceSwitcher.commit();
+        }
+
+        function cancel(): void {
+            workspaceSwitcher.close();
         }
     }
 
@@ -95,6 +102,10 @@ ShellRoot {
     }
 
     Switcher {}
+
+    WorkspaceSwitcher {
+        id: workspaceSwitcher
+    }
 
     Overview {}
 
@@ -419,16 +430,6 @@ ShellRoot {
                         peekPopup.pin(ws);
                     else
                         peekPopup.close();
-                }
-
-                // from the keyboard: only on the screen that has the focus
-                function onPeekStepped(by) {
-                    if (Hyprland.focusedMonitor === Hyprland.monitorFor(bar.screen))
-                        peekPopup.step(by);
-                }
-
-                function onPeekCommitted() {
-                    peekPopup.commit();
                 }
             }
         }
