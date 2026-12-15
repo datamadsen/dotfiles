@@ -862,14 +862,20 @@ hl.bind("SUPER + down",  hl.dsp.focus({ direction = "down" }))
 -- Switch workspaces with ALT + [0-9] (keycodes 10-19)
 -- Move active window to a workspace with ALT + SHIFT + [0-9]
 -- (An experiment.) The number counts along the workspaces in the bar: with 1,
--- 2 and 9 open, ALT + 3 is workspace 9. A number past the end of the bar is
--- the workspace of that number, as before: ALT + 4 there opens workspace 4
--- (after which it is the third in the bar, and 9 the fourth).
+-- 2, 3 and 9 there, ALT + 4 is workspace 9. A number past the end of the bar
+-- is the workspace of that number, as before: ALT + 5 there opens workspace 5
+-- (after which 5 is the fourth in the bar, and 9 the fifth).
+-- Workspaces 1-3 are always in the bar ("persistent-workspaces" in
+-- quickshell/bar.jsonc), open or not, so they are always counted.
+local always = { 1, 2, 3 }
 local function listed(n)
   local monitor = hl.get_active_monitor()
-  local ids = {}
+  local ids, seen = {}, {}
+  for _, id in ipairs(always) do
+    ids[#ids + 1], seen[id] = id, true
+  end
   for _, ws in ipairs(hl.get_workspaces()) do
-    if ws.id and ws.id > 0 and not ws.special
+    if ws.id and ws.id > 0 and not ws.special and not seen[ws.id]
         and (not ws.monitor or not monitor or ws.monitor.name == monitor.name) then
       ids[#ids + 1] = ws.id
     end

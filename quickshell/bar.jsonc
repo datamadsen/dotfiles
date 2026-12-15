@@ -26,7 +26,7 @@
       "default": "",
       "1": "",
       "2": "󰖟",
-      "3": "",
+      "3": "󰠲",
       "4": "",
       "5": "󰻞",
       "6": "󰚺",
@@ -65,8 +65,13 @@
       "9": "Claude",
       "11": "Drive"
     },
-    // none: a workspace is in the bar only while it exists
-    "persistent-workspaces": {}
+    // always in the bar; any other workspace only while it exists
+    // (ALT + number counts these too: "always" in hypr/hyprland.lua)
+    "persistent-workspaces": {
+      "1": [],
+      "2": [],
+      "3": []
+    }
   },
   "hyprland/window": {
     "format": "{title}",
