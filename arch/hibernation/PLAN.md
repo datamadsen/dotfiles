@@ -237,3 +237,16 @@ recorded the wake as "hibernate"). 3 not run yet (optional, see below).
   RTC wake-up counter moved during the suspend, wait 2 s in the post hook.
   21:10 retest: suspend 21:10:31, alarm 21:13:31, hook waited, hibernate
   21:13:33, session back 21:15:37. Lid-open wake-up stays instant.
+- 2026-12-15 21:19 Third lid close on suspend-then-hibernate (3 min test
+  delay): suspend 21:19:03, RTC alarm 21:22:03, hook waited, "hibernation
+  entry" 21:22:05 is the last journal line. Very hot, hard reset ~21:23,
+  fresh boot, no image, session lost. The old hibernate-entry hang, now also
+  on 7.3.8: 6 hangs in ~65 hibernates. Unattended with the lid closed is the
+  worst place for it, so setup.sh puts the lid back on plain hibernate. Idle
+  on battery (hypridle) and the power menu still use suspend-then-hibernate.
+  Next: find the hang (attended loop with /sys/power/pm_test = devices).
+- 2026-12-15 21:40 Undone: lid on plain hibernate, s2h-timer hook removed
+  (setup.sh deletes the installed copy; the script is in git at 939db28).
+  pm_trace stays off. Without the hook the 2 h alarm of the idle / power
+  menu suspend-then-hibernate usually ends in "manual wake-up", but when the
+  RTC second boundary is close enough it can still hibernate.
