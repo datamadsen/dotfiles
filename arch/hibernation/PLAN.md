@@ -219,3 +219,21 @@ recorded the wake as "hibernate"). 3 not run yet (optional, see below).
   hibernate 6 attempts / 2 hangs, s2idle ~20 / 1 hang. All hangs stop in
   the device-suspend phase, nothing reaches the journal. Added the pm_trace
   diagnostic hook (step 9).
+- 2026-12-15 Sleep history from the journal since 2026-10-06: hibernate ~63
+  attempts / 5 hangs (2026-10-06 twice, 10-30, 11-07, 11-15), the last on
+  7.2.14; 15 of 15 clean on 7.3.4 to 7.3.8. s2idle ~49 / 1 hang (2026-10-06,
+  before the eno1 hook). pm_trace named a different device after every hang
+  and after clean boots too (tty19, memory33, acpi-cpufreq, alarmtimer ...):
+  hash noise, no culprit. It also scrambles the RTC on each sleep (boots in
+  the journal start with dates weeks off), and the suspend-then-hibernate
+  handover is an RTC alarm. setup.sh now removes the hook by default
+  (`--pm-trace` brings it back) and sets the lid to suspend-then-hibernate
+  again. Not applied until setup.sh is run as root.
+- 2026-12-15 21:01 Lid on suspend-then-hibernate, test delay 3 min: the RTC
+  alarm woke the machine on time, but systemd-sleep took it for a manual
+  wake-up and did not hibernate (it polls its timerfd once right after the
+  resume; the RTC fires up to a second before the timerfd expires). Added
+  s2h-timer-sleep-hook.sh -> /usr/lib/systemd/system-sleep/s2h-timer: if the
+  RTC wake-up counter moved during the suspend, wait 2 s in the post hook.
+  21:10 retest: suspend 21:10:31, alarm 21:13:31, hook waited, hibernate
+  21:13:33, session back 21:15:37. Lid-open wake-up stays instant.

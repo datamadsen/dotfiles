@@ -8,10 +8,11 @@
 # Run as root:  sudo ./setup.sh
 set -euo pipefail
 REBUILD=              # --rebuild forces mkinitcpio -P
-PM_TRACE=install      # --no-pm-trace removes the diagnostic pm_trace sleep hook
+PM_TRACE=remove       # --pm-trace installs the diagnostic pm_trace sleep hook (scrambles the RTC, see step 7)
 for arg in "$@"; do
     case "$arg" in
         --rebuild) REBUILD=--rebuild ;;
+        --pm-trace) PM_TRACE=install ;;
         --no-pm-trace) PM_TRACE=remove ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
@@ -214,12 +215,15 @@ else
 fi
 LID_CONF=/etc/systemd/logind.conf.d/lid.conf
 LID_CONTENT="[Login]
-# Hibernate straight away on lid close (chosen 2026-10-06 after an s2idle hang
-# with the lid closed: hot, unwakeable). Resume takes ~1 min via the passphrase
-# prompt; draw while closed is zero. HandleLidSwitchDocked stays at the default
-# 'ignore', so with an external display or dock the lid does nothing.
-HandleLidSwitch=hibernate
-HandleLidSwitchExternalPower=hibernate"
+# Lid close: s2idle first (instant wake), hibernate after HibernateDelaySec
+# on battery (zero draw, ~1 min resume via the passphrase prompt). On AC it
+# stays in s2idle. Was plain 'hibernate' from 2026-10-06 to 2026-12-15 because
+# of an s2idle hang with the lid closed (hot, unwakeable); none since, see
+# PLAN.md. Go back to 'hibernate' on both lines if it happens again.
+# HandleLidSwitchDocked stays at the default 'ignore', so with an external
+# display or dock the lid does nothing.
+HandleLidSwitch=suspend-then-hibernate
+HandleLidSwitchExternalPower=suspend-then-hibernate"
 if [ -f "$LID_CONF" ] && [ "$(cat "$LID_CONF")" = "$LID_CONTENT" ]; then
     skip "$LID_CONF"
 else
@@ -261,7 +265,19 @@ else
     ok "$HOOK_DST (active for the next sleep, no restart needed)"
 fi
 
+say "6b. Sleep hook: let the suspend-then-hibernate timer expire after an RTC wake-up"
+S2H_SRC=$(dirname "$(readlink -f "$0")")/s2h-timer-sleep-hook.sh
+S2H_DST=/usr/lib/systemd/system-sleep/s2h-timer
+if [ -f "$S2H_DST" ] && cmp -s "$S2H_SRC" "$S2H_DST"; then
+    skip "$S2H_DST"
+else
+    install -m 755 "$S2H_SRC" "$S2H_DST"
+    ok "$S2H_DST (active for the next sleep, no restart needed)"
+fi
+
 # ---------------------------------------------------------------- 7. diagnostic: PM trace
+# Off by default since 2026-12-15: pm_trace overwrites the RTC on every sleep,
+# and the suspend-then-hibernate handover is an RTC alarm.
 say "7. Sleep hook: PM trace (diagnostic, names the device a sleep hangs on)"
 TRACE_SRC=$(dirname "$(readlink -f "$0")")/pm-trace-sleep-hook.sh
 TRACE_DST=/usr/lib/systemd/system-sleep/pm-trace
