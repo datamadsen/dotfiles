@@ -250,3 +250,6 @@ recorded the wake as "hibernate"). 3 not run yet (optional, see below).
   pm_trace stays off. Without the hook the 2 h alarm of the idle / power
   menu suspend-then-hibernate usually ends in "manual wake-up", but when the
   RTC second boundary is close enough it can still hibernate.
+- 2026-12-15 21:50 hypridle's idle action and the power menu's Suspend now
+  call plain `systemctl suspend`: nothing hibernates unattended any more.
+  Hibernate only happens on lid close and from the power menu's Hibernate.
