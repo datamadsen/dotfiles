@@ -7,6 +7,7 @@ import Quickshell.Wayland
 // Alt-Tab: live thumbnails of every window, most recently used first.
 // Hyprland binds drive it over IPC (see the Quickshell block in hyprland.lua):
 // Alt+Tab steps forward, Alt+Shift+Tab back, releasing Alt switches.
+// Alt+Q closes the highlighted window; the switcher stays for the rest.
 PanelWindow {
     id: root
 
@@ -48,6 +49,20 @@ PanelWindow {
         close();
         if (win)
             Desk.focusWindow(win);
+    }
+
+    // Close the highlighted window. The one after it takes its place; with
+    // none left the switcher goes too.
+    function quit() {
+        const win = open ? list[index] : null;
+        if (!win)
+            return;
+        Desk.dispatch('hl.dsp.window.close({ window = "address:0x' + win.address.replace(/^0x/, "") + '" })');
+        const rest = list.filter(w => w !== win);
+        if (rest.length === 0)
+            return close();
+        list = rest;
+        index = Math.min(index, rest.length - 1);
     }
 
     function close() {
@@ -127,6 +142,8 @@ PanelWindow {
                 step(-1);
             else if (what === "commit")
                 commit();
+            else if (what === "quit")
+                quit();
             else
                 close();
         }

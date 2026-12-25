@@ -414,29 +414,59 @@ local function tell(what)
   sent = sent + 1
   hl.exec_cmd(QS .. "switcher act " .. what .. " " .. sent)
 end
+-- Alt+Q closes the highlighted window and leaves the switcher open. keyd
+-- turns Alt+Q into Super+Q on the laptop and lets go of Alt for as long as it
+-- sends that (/etc/keyd: q = M-q in the alt layer). So an Alt key going up
+-- does not pick the window at once: it waits a moment for a Super+Q, which
+-- then means "close this one" (switcher_quit, in the Super+Q bind below).
+local picking = 0 -- counts what was asked, so that a pick overtaken by something newer is dropped
+-- without keyd Alt+Q arrives as itself; the key is only taken while switching
+local quit_key = hl.bind("ALT + Q", function() switcher_quit() end)
+quit_key:set_enabled(false)
+local function set_switching(on)
+  switching = on
+  quit_key:set_enabled(on)
+end
 local function switch(step)
   return function()
-    switching = true
+    set_switching(true)
+    picking = picking + 1
     tell(step)
   end
 end
 local function switch_end(how)
   return function()
     if not switching then return end
-    switching = false
-    tell(how)
+    picking = picking + 1
+    if how == "commit" then
+      local mine = picking
+      hl.timer(function()
+        if switching and mine == picking then
+          set_switching(false)
+          tell("commit")
+        end
+      end, { timeout = 50, type = "oneshot" })
+    else
+      set_switching(false)
+      tell(how)
+    end
   end
+end
+-- (global: the Super+Q bind asks) true if the key was the switcher's
+function switcher_quit()
+  if not switching then return false end
+  picking = picking + 1
+  tell("quit")
+  return true
 end
 -- The release bind below does not fire when Alt comes up while Tab is still
 -- down (a quick tap, the fingers rolling off), so the raw key events are
 -- watched as well: an Alt key going up while switching picks the window.
 -- (the event gives the xkb keycode, a time and 1 for down or 0 for up; 64 and
 -- 108 are the Alt keys)
+local pick = switch_end("commit")
 hl.on("input.keyboard.key", function(code, _, down)
-  if switching and down == 0 and (code == 64 or code == 108) then
-    switching = false
-    tell("commit")
-  end
+  if down == 0 and (code == 64 or code == 108) then pick() end
 end)
 hl.bind("ALT + Tab",         switch("next"))
 hl.bind("ALT + SHIFT + Tab", switch("prev"))
@@ -835,7 +865,10 @@ hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = tr
 hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 
 -- Close window
-hl.bind("SUPER + Q", hl.dsp.window.close())
+hl.bind("SUPER + Q", function()
+  -- in the Alt-Tab switcher it is the highlighted window that goes
+  if not switcher_quit() then hl.dispatch(hl.dsp.window.close()) end
+end)
 hl.bind("SUPER + W", hl.dsp.send_shortcut({ mods = "CTRL", key = "W" }))
 
 -- Scratch (special) workspace: toggle it, or send the active window there
