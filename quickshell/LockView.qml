@@ -7,8 +7,8 @@ import Quickshell.Services.Pam
 
 // What the lock screen shows: the theme's wallpaper out of focus, the time
 // and date, what is next in the calendar, what is playing (with a pause
-// button), the battery and how many notifications wait. The password is
-// typed blind: every character adds a block, Enter checks it.
+// button) and the battery. The password is typed blind: every character
+// adds a block, Enter checks it.
 Item {
     id: root
 
@@ -377,23 +377,13 @@ Item {
             }
         }
 
-        // ---- battery and waiting notifications ----
+        // ---- battery ----
         Column {
             anchors.right: parent.right
             anchors.rightMargin: 36
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 32
             spacing: 6
-
-            Text {
-                anchors.right: parent.right
-                visible: Notifs.count > 0
-                text: String.fromCodePoint(0xF116B) + "  " + Notifs.count + (Notifs.count === 1 ? " notification" : " notifications")
-                color: root.ink
-                opacity: 0.8
-                font.family: Theme.font
-                font.pixelSize: 15
-            }
 
             Text {
                 anchors.right: parent.right
