@@ -5,7 +5,9 @@ import Quickshell.Services.Polkit
 import Quickshell.Wayland
 
 // The password prompt for things that need administrator rights (pkexec, the
-// app store, systemctl ...): this shell is the session's polkit agent.
+// app store, systemctl ...): this shell is the session's polkit agent. The
+// keyring's questions (unlock the login keyring ...) are put here too:
+// keyring.py takes them in place of the GTK dialog of gcr-prompter.
 //   enter    answer
 //   escape   cancel the request
 // Only one agent can be registered in a session, so no other may be running.
@@ -13,8 +15,10 @@ PanelWindow {
     id: root
 
     property var demo: null        // stands in for a request, to look at the panel (IPC "auth preview")
-    readonly property var flow: demo ?? agent.flow
-    readonly property bool open: demo !== null || agent.isActive
+    property var keyring: null     // a question from the keyring, in the shape of a polkit request
+    readonly property var flow: demo ?? keyring ?? agent.flow
+    readonly property bool open: demo !== null || keyring !== null || agent.isActive
+    readonly property bool confirmOnly: flow?.confirmOnly ?? false   // a yes or no, no password
     property string problem: ""    // why the last answer was not taken
     // what was asked, kept while the panel fades out after the request has gone
     property string message: ""
@@ -27,7 +31,7 @@ PanelWindow {
     readonly property bool noteIsError: problem !== "" || (flow?.supplementaryIsError ?? false)
 
     function submit() {
-        if (!flow || waiting || input.text === "")
+        if (!flow || waiting || (input.text === "" && !confirmOnly))
             return;
         problem = "";
         const answer = input.text;
@@ -40,6 +44,46 @@ PanelWindow {
             demo = null;
         else if (flow)
             flow.cancelAuthenticationRequest();
+    }
+
+    // one line from keyring.py: a question, or word that the question has gone
+    function heard(line) {
+        let said;
+        try {
+            said = JSON.parse(line);
+        } catch (e) {
+            return;
+        }
+        if (said.close) {
+            keyring = null;
+            return;
+        }
+        if (!said.ask)
+            return;
+        const tell = what => prompter.write(JSON.stringify(what) + "\n");
+        const question = {
+            message: said.message || said.title,
+            actionId: said.description,
+            wordy: true,
+            confirmOnly: said.ask === "confirm",
+            inputPrompt: "Password",
+            isResponseRequired: true,
+            supplementaryMessage: "",
+            supplementaryIsError: false,
+            selectedIdentity: null,
+            submit: answer => {
+                tell(question.confirmOnly ? { ok: true } : { answer: answer });
+                root.keyring = Object.assign({}, question, { isResponseRequired: false });
+            },
+            cancelAuthenticationRequest: () => {
+                tell({ cancel: true });
+                root.keyring = null;
+            }
+        };
+        keyring = question;
+        // the keyring asks again after a wrong answer, and says why
+        if (said.warning)
+            fail(said.warning);
     }
 
     function fail(why) {
@@ -88,6 +132,28 @@ PanelWindow {
         function onAuthenticationFailed() {
             root.fail("Wrong password");
         }
+    }
+
+    Process {
+        id: prompter
+
+        command: [Quickshell.shellPath("keyring.py")]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => root.heard(line)
+        }
+        onExited: {
+            root.keyring = null;
+            again.restart();
+        }
+    }
+
+    // keyring.py leaves when another prompter takes its place on the bus
+    Timer {
+        id: again
+        interval: 5000
+        onTriggered: prompter.running = true
     }
 
     IpcHandler {
@@ -188,7 +254,8 @@ PanelWindow {
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideMiddle
+                elide: wrapMode === Text.NoWrap ? Text.ElideMiddle : Text.ElideNone
+                wrapMode: (root.flow?.wordy ?? false) ? Text.Wrap : Text.NoWrap
                 textFormat: Text.PlainText
                 text: root.action + (root.who ? "  \u00b7  as " + root.who : "")
                 color: Theme.dim
@@ -222,19 +289,20 @@ PanelWindow {
                     clip: true
                     echoMode: (root.flow?.responseVisible ?? false) ? TextInput.Normal : TextInput.Password
                     passwordCharacter: "\u25cf"
-                    readOnly: root.waiting
+                    readOnly: root.waiting || root.confirmOnly
                     color: Theme.text
                     selectionColor: Theme.border
                     font.family: Theme.font
                     font.pixelSize: 17
                     onTextEdited: root.problem = ""
-                    onAccepted: root.submit()
+                    Keys.onReturnPressed: root.submit()
+                    Keys.onEnterPressed: root.submit()
                     Keys.onEscapePressed: root.cancel()
 
                     Text {
                         visible: input.text === ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.waiting ? "Checking\u2026" : root.prompt
+                        text: root.waiting ? "Checking\u2026" : root.confirmOnly ? "Enter to continue" : root.prompt
                         color: Theme.dim
                         opacity: 0.7
                         font: input.font
