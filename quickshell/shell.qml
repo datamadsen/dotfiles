@@ -124,6 +124,7 @@ ShellRoot {
     Swap {}
 
     Lock {}
+    Auth {}
 
     Variants {
         model: Quickshell.screens

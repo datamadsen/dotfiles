@@ -8,6 +8,8 @@ import Quickshell.Io
 // How the windows of each workspace are arranged. Hyprland can give every
 // workspace a tiling layout of its own; the choices are kept in a small file
 // that hyprland.lua reads too, so they survive a reload of its configuration.
+// "Floating" is no layout of Hyprland's: hyprland.lua floats every window of
+// the workspace (float_workspace there).
 Singleton {
     id: root
 
@@ -18,7 +20,8 @@ Singleton {
         { key: "top", name: "Main on top", detail: "One large window, the rest below", layout: "master", orientation: "top", flip: "bottom" },
         { key: "centre", name: "Centred main", detail: "The main window between the others", layout: "master", orientation: "center" },
         { key: "columns", name: "Columns", detail: "Side by side, scrolling off the edge", layout: "scrolling", orientation: "" },
-        { key: "single", name: "One at a time", detail: "Every window fills the screen", layout: "monocle", orientation: "" }
+        { key: "single", name: "One at a time", detail: "Every window fills the screen", layout: "monocle", orientation: "" },
+        { key: "float", name: "Floating", detail: "Windows anywhere, at any size", layout: "float", orientation: "" }
     ]
     property var chosen: ({})     // workspace id -> key
     property var flipped: ({})    // workspace id -> its main window is on the side across
@@ -63,10 +66,14 @@ Singleton {
     // Tell Hyprland what is chosen for a workspace, and keep it in the file.
     function commit(ws) {
         const o = option(of(ws)), side = orientation(ws);
-        let rule = 'hl.workspace_rule({ workspace = "' + ws + '", layout = "' + o.layout + '"';
-        if (side)
-            rule += ', layout_opts = { orientation = "' + side + '" }';
-        rule += " })";
+        let rule = "float_workspace(" + ws + ", true)";
+        if (o.layout !== "float") {
+            // the windows that floated are tiled again first
+            rule = 'float_workspace(' + ws + ', false) hl.workspace_rule({ workspace = "' + ws + '", layout = "' + o.layout + '"';
+            if (side)
+                rule += ', layout_opts = { orientation = "' + side + '" }';
+            rule += " })";
+        }
         // one line per workspace: id, layout, orientation
         const lines = Object.keys(chosen).map(id => {
             const x = option(chosen[id]), at = orientation(id);
@@ -191,12 +198,20 @@ Singleton {
     // main window, make it that one. The pointer is over the panel and stays
     // there: Hyprland is kept from moving it to the window.
     function pick(address, main) {
+        const front = of(Hyprland.focusedWorkspace?.id ?? 0) === "float";   // a floating window comes to the front as well
         const lua = 'hl.config({ cursor = { no_warps = true } }) '
             + 'hl.dispatch(hl.dsp.focus({ window = "address:' + address + '" })) '
             + (main ? 'hl.dispatch(hl.dsp.layout("swapwithmaster master")) ' : "")
+            + (front ? 'hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:' + address + '" })) ' : "")
             + "hl.config({ cursor = { no_warps = WARPS } })";
         Quickshell.execDetached(["sh", "-c", 'w=false; hyprctl getoption cursor:no_warps | grep -q "bool: true" && w=true; '
             + 'hyprctl eval "$(printf %s "$1" | sed "s/WARPS/$w/")"', "pick", lua]);
+    }
+
+    // The floating windows of the focused workspace put in order: "cascade"
+    // or "grid" (float_arrange in hyprland.lua).
+    function arrange(how) {
+        Quickshell.execDetached(["hyprctl", "eval", 'float_arrange("' + how + '")']);
     }
 
     // a message to the layout of the focused workspace (hl.dsp.layout)

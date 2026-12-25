@@ -101,11 +101,10 @@ hl.config({
 -- ================================
 
 hl.on("hyprland.start", function()
-  -- Quickshell is the bar, launcher, notification daemon and lock screen
+  -- Quickshell is the bar, launcher, notification daemon, lock screen and polkit agent
   hl.exec_cmd("hypridle & quickshell -p ~/dotfiles/quickshell & fcitx5")
   hl.exec_cmd("swaybg -i ~/.config/farv/current/backgrounds/current-background -m fill")
   hl.exec_cmd("farv background random")
-  hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
   hl.exec_cmd("wl-paste --type text --watch cliphist store")
   hl.exec_cmd("wl-paste --type image --watch cliphist store")
   hl.exec_cmd("~/.config/tmux/btop-tmux.sh")
@@ -339,7 +338,9 @@ hl.define_submap("arrange", function()
   hl.bind("minus",         column("-conf"))
   hl.bind("equal",         column("+conf"))
   hl.bind("SHIFT + equal", column("+conf"))
-  for i, key in ipairs({ "tiles", "main", "top", "centre", "columns", "single" }) do
+  hl.bind("C",             function() float_arrange("cascade") end) -- floating windows overlapping in steps
+  hl.bind("G",             function() float_arrange("grid") end)    -- or side by side
+  for i, key in ipairs({ "tiles", "main", "top", "centre", "columns", "single", "float" }) do
     hl.bind(tostring(i),   hl.dsp.exec_cmd(QS .. "layout set " .. key))  -- the arrangements, as numbered in the panel
   end
   hl.bind("SUPER + bracketright", hl.dsp.exec_cmd(QS .. "layout panel")) -- the key that opened it closes it too
@@ -501,7 +502,7 @@ hl.bind("SUPER + Super_L",     peek_end("commit"), { release = true, transparent
 -- the Quickshell panels animate themselves
 hl.layer_rule({ name = "quickshell-panels", match = { namespace = "^quickshell:" }, no_anim = true })
 -- what is behind the launcher and the theme gallery goes out of focus
-hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|wallpapers|store|clipboard|emoji)$" }, blur = true })
+hl.layer_rule({ name = "quickshell-blur", match = { namespace = "^quickshell:(launcher|themes|wallpapers|store|clipboard|emoji|auth)$" }, blur = true })
 
 -- ================================
 -- WINDOW RULES
@@ -928,6 +929,13 @@ hl.bind("SUPER + CTRL + right", slide_to("e+1"))
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+-- On the laptop the same without a button, which a trackpad makes awkward:
+-- hold Alt+` and the window follows the pointer, hold Alt+Shift+` and its
+-- size does; let go to leave it there.
+if HOST == "defiant" then
+  hl.bind("ALT + grave",         hl.dsp.window.drag(),   { mouse = true })
+  hl.bind("ALT + SHIFT + grave", hl.dsp.window.resize(), { mouse = true })
+end
 
 -- ================================
 -- KEYBINDINGS - UTILITIES
@@ -1016,12 +1024,148 @@ end
 -- ARRANGEMENTS
 -- ================================
 
--- The layout chosen for each workspace in the bar (hover the window title),
--- one "id layout [orientation]" per line, so that the choices survive a reload.
+-- "Floating" is the one arrangement that is no layout of Hyprland's: every
+-- window of the workspace floats, to be put anywhere at any size. The windows
+-- floated for it carry a tag, so that only they are tiled again when another
+-- arrangement is chosen, not a dialog or a window that floats by a rule.
+local AFLOAT = "afloat"
+local afloat = {} -- workspace id (as text) -> true
+
+local function is_afloat(ws)
+  return ws ~= nil and ws.id ~= nil and afloat[tostring(ws.id)] == true
+end
+
+local function tagged(win)
+  if type(win.tags) == "table" then
+    for _, tag in ipairs(win.tags) do
+      if tag == AFLOAT then return true end
+    end
+  end
+  return false
+end
+
+-- the part of a workspace's screen that windows may use, less a margin
+local function free_area(ws)
+  local m = ws.monitor
+  if not m then return nil end
+  local r, edge = m.reserved or {}, 16
+  local x, y = m.x + (r.left or 0) + edge, m.y + (r.top or 0) + edge
+  return {
+    x = x, y = y,
+    w = m.width / m.scale - (r.left or 0) - (r.right or 0) - 2 * edge,
+    h = m.height / m.scale - (r.top or 0) - (r.bottom or 0) - 2 * edge,
+  }
+end
+
+local function place(win, x, y, w, h)
+  local it = "address:" .. win.address
+  hl.dispatch(hl.dsp.window.resize({ x = math.floor(w), y = math.floor(h), window = it }))
+  hl.dispatch(hl.dsp.window.move({ x = math.floor(x), y = math.floor(y), window = it }))
+end
+
+-- Float a tiled window: where it stood ("box", read before any window was
+-- floated, as the rest fill the room of each one that goes), or a new one at a
+-- moderate size, a step down and right of the one before it.
+local function set_afloat(win, ws, box)
+  local it = "address:" .. win.address
+  hl.dispatch(hl.dsp.window.float({ action = "enable", window = it }))
+  hl.dispatch(hl.dsp.window.tag({ tag = "+" .. AFLOAT, window = it }))
+  local area = not box and free_area(ws)
+  if area then
+    local n = 0
+    for _, other in ipairs(ws:get_windows()) do
+      if other.floating and other.address ~= win.address then n = n + 1 end
+    end
+    local step = 40 * (n % 6)
+    local w, h = area.w * 0.6, area.h * 0.7
+    box = { x = area.x + (area.w - w) / 2 - 100 + step, y = area.y + (area.h - h) / 2 - 100 + step, w = w, h = h }
+  end
+  if box then place(win, box.x, box.y, box.w, box.h) end
+end
+
+local function set_tiled(win)
+  local it = "address:" .. win.address
+  hl.dispatch(hl.dsp.window.float({ action = "disable", window = it }))
+  hl.dispatch(hl.dsp.window.tag({ tag = "-" .. AFLOAT, window = it }))
+end
+
+-- (global: the bar calls it when "Floating" is chosen for a workspace, or left)
+function float_workspace(id, on)
+  afloat[tostring(id)] = on or nil
+  local ws = hl.get_workspace(tostring(id))
+  if not ws then return end
+  local boxes = {}
+  for _, win in ipairs(ws:get_windows()) do
+    if on and not win.floating and (win.fullscreen or 0) == 0 then
+      boxes[#boxes + 1] = { win = win, x = win.at.x, y = win.at.y, w = win.size.x, h = win.size.y }
+    elseif not on and win.floating and tagged(win) then
+      set_tiled(win)
+    end
+  end
+  for _, box in ipairs(boxes) do
+    set_afloat(box.win, ws, box)
+  end
+end
+
+-- (global: the layout panel's "Cascade" and "Grid") Put the floating windows
+-- of the workspace in view in order: overlapping in steps, the focused one in
+-- front, or side by side with none covered.
+function float_arrange(how)
+  local ws = hl.get_active_workspace()
+  local area = is_afloat(ws) and free_area(ws)
+  if not area then return end
+  local wins = {}
+  for _, win in ipairs(ws:get_windows()) do
+    if win.floating and tagged(win) then wins[#wins + 1] = win end
+  end
+  if #wins == 0 then return end
+  -- the window used last comes last, which is in front
+  table.sort(wins, function(a, b) return a.focus_history_id > b.focus_history_id end)
+  if how == "grid" then
+    local cols = math.ceil(math.sqrt(#wins))
+    local rows, gap = math.ceil(#wins / cols), 12
+    local w, h = (area.w - gap * (cols - 1)) / cols, (area.h - gap * (rows - 1)) / rows
+    for i, win in ipairs(wins) do
+      local at = #wins - i -- the one in front goes top left
+      place(win, area.x + (at % cols) * (w + gap), area.y + math.floor(at / cols) * (h + gap), w, h)
+    end
+  else
+    local step = math.min(44, math.floor(area.h * 0.3 / math.max(1, #wins - 1)))
+    local w, h = area.w * 0.62, area.h * 0.7
+    local span = step * (#wins - 1)
+    for i, win in ipairs(wins) do
+      place(win, area.x + (area.w - w - span) / 2 + step * (i - 1), area.y + (area.h - h - span) / 2 + step * (i - 1), w, h)
+      hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. win.address }))
+    end
+  end
+end
+
+-- a window that opens on such a workspace, or is sent to one, floats too;
+-- one that is sent away from it is tiled again
+hl.on("window.open", function(win)
+  if win and not win.floating and is_afloat(win.workspace) then
+    set_afloat(win, win.workspace)
+  end
+end)
+hl.on("window.move_to_workspace", function(win, ws)
+  if not win then return end
+  ws = ws or win.workspace
+  if is_afloat(ws) then
+    if not win.floating then set_afloat(win, ws) end
+  elseif win.floating and tagged(win) then
+    set_tiled(win)
+  end
+end)
+
+-- The arrangement chosen for each workspace in the bar (hover the window
+-- title), one "id layout [orientation]" per line, so that the choices survive
+-- a reload. "float" is ours (above); the others are Hyprland's layouts.
 pcall(function()
   for line in io.lines((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/hypr-layouts") do
     local id, layout, orientation = line:match("^(%d+)%s+(%a+)%s*(%a*)")
-    if id then
+    if id and layout == "float" then
+      afloat[id] = true
+    elseif id then
       local rule = { workspace = id, layout = layout }
       if orientation ~= "" then
         rule.layout_opts = { orientation = orientation }

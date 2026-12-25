@@ -12,8 +12,9 @@ BarPopup {
     readonly property var monitor: Hyprland.monitorFor(bar.screen)
     readonly property var ws: monitor?.activeWorkspace ?? null
     readonly property int wsId: ws?.id ?? 0
-    readonly property int count: (ws?.toplevels.values ?? []).filter(t => !t.lastIpcObject.floating).length
     readonly property string current: Layouts.of(wsId)
+    readonly property bool floats: current === "float"   // floating windows are the ones arranged
+    readonly property int count: (ws?.toplevels.values ?? []).filter(t => floats || !t.lastIpcObject.floating).length
     // What can be done in the arrangement in use: label, what it is, its key.
     // "flip" and "rotate" are ours (Layouts.flip, Layouts.cycle), the rest are
     // messages to Hyprland's layout. The keys work while the panel is open:
@@ -24,7 +25,8 @@ BarPopup {
         top: [["Flip", "flip", "F"], ["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
         centre: [["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
         columns: [["Narrower", "colresize -conf", "\u2212"], ["Wider", "colresize +conf", "+"], ["Rotate", "rotate", "R"], ["Swap\u2026", "swap", "S"]],
-        single: [["Previous", "cycleprev"], ["Next", "cyclenext"]]
+        single: [["Previous", "cycleprev"], ["Next", "cyclenext"]],
+        float: [["Cascade", "cascade", "C"], ["Grid", "grid", "G"]]
     })
     readonly property bool hasMain: Layouts.hasMain(current)
 
@@ -61,7 +63,8 @@ BarPopup {
         ["Alt \u2212 / =", "Narrower / wider"],
         ["Alt Shift \u2212 / =", "Shorter / taller"],
         ["Super F", "Fullscreen"],
-        ["Super drag", "Move; right button resizes"]
+        ["Super drag", "Move; right button resizes"],
+        ["Alt ` / Alt Shift `", "Hold: move / resize with the pointer (laptop)"]
     ]
 
     // Where the windows of this workspace are now, as parts of the screen's
@@ -74,7 +77,7 @@ BarPopup {
         const out = [];
         for (const t of ws?.toplevels.values ?? []) {
             const ipc = t.lastIpcObject;
-            if (ipc.floating || !ipc.at || !ipc.size)
+            if ((ipc.floating && !floats) || !ipc.at || !ipc.size)
                 continue;
             out.push([(ipc.at[0] - m.x - r[0]) / w, (ipc.at[1] - m.y - r[1]) / h, ipc.size[0] / w, ipc.size[1] / h, t.activated, ipc.address]);
         }
@@ -98,6 +101,8 @@ BarPopup {
             Layouts.flip(wsId);
         else if (what === "rotate")
             Layouts.cycle(wsId);
+        else if (what === "cascade" || what === "grid")
+            Layouts.arrange(what);
         else
             Layouts.tell(what);
     }
@@ -147,6 +152,11 @@ BarPopup {
                 out.push([0.74, i / right, 0.26, 1 / right]);
             for (let i = 0; i < left; i++)
                 out.push([0, i / left, 0.26, 1 / left]);
+        } else if (key === "float") {
+            // wherever they were put, over one another
+            const spots = [[0.04, 0.3, 0.5, 0.62], [0.5, 0.04, 0.46, 0.5], [0.22, 0.1, 0.42, 0.52], [0.36, 0.4, 0.5, 0.56]];
+            for (let i = 0; i < n; i++)
+                out.push(spots[i % 4].map((v, at) => at < 2 ? v + 0.03 * Math.floor(i / 4) : v));
         } else if (key === "columns") {
             // the last one runs off the edge
             for (let i = 0; i < n; i++)
