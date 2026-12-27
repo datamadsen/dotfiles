@@ -11,7 +11,8 @@ import Quickshell.Wayland
 // Open windows without a launcher entry are listed too, "= 2*21" calculates,
 // and the apps you launch most float to the top. The shows and films of the
 // Plex server are found by their titles and open in the Plex app (plex.py).
-// Folders and files under the home folder are found by name too (files.py).
+// "file" and then a name finds folders and files under the home folder
+// (files.py); they stay out of the list otherwise.
 // It hangs from the start button that ends the bar (Start.qml), the two drawn
 // as one shape, and comes out of that corner whether a click or a key opens it.
 PanelWindow {
@@ -31,7 +32,12 @@ PanelWindow {
 
     readonly property string terminal: "ghostty"
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
-    readonly property var results: open ? build(query.trim().toLowerCase(), apps, Desk.windows, counts, files) : []
+    // what to find files by, once "file " (or "files ", "find ") is typed; null otherwise
+    readonly property var seeking: {
+        const m = query.match(/^\s*(?:files?|find)\s+(.*)$/i);
+        return m ? m[1].trim().toLowerCase().split(/\s+/).join(" ") : null;
+    }
+    readonly property var results: open ? build(query.trim().toLowerCase(), apps, Desk.windows, counts, files, seeking) : []
     readonly property var current: results[index] ?? null
     readonly property var currentWindow: current && current.wins.length ? current.wins[winIndex % current.wins.length] : null
 
@@ -103,6 +109,14 @@ PanelWindow {
             needs: "deck"
         },
         {
+            name: "Find files",
+            detail: "Folders and files in your home folder, by name",
+            keywords: "file files folder folders find search document documents",
+            glyph: String.fromCodePoint(0xF024B),
+            fill: "file ",   // typed for you: a name after it finds them
+            hint: "enter  then type a name"
+        },
+        {
             name: "Clipboard",
             detail: "Clipboard history",
             keywords: "clipboard history copy paste cliphist",
@@ -164,8 +178,7 @@ PanelWindow {
 
     // ask files.py, a moment after the typing stops
     onQueryChanged: {
-        const q = query.trim();
-        if (open && q.length >= 2 && !q.startsWith("="))
+        if (open && seeking !== null && seeking.length >= 2)
             seek.restart();
         else
             seek.stop();
@@ -200,8 +213,30 @@ PanelWindow {
         }
     }
 
-    function build(q, apps, wins, counts, files) {
+    function build(q, apps, wins, counts, files, seeking) {
         const items = [];
+
+        // Finding files: nothing but them, as files.py ranked them. Until it
+        // answers for what is typed now, the last answer's ones that still
+        // fit stay.
+        if (seeking !== null) {
+            const words = seeking.split(" ");
+            files.filter(f => f.name.toLowerCase().includes(words[0]) && words.every(w => f.path.toLowerCase().includes(w))).forEach((f, i) => {
+                items.push({
+                    entry: null,
+                    name: f.name,
+                    detail: f.where,
+                    summary: f.where + "/" + f.name + "\nchanged " + f.changed,
+                    picture: f.kind === "picture" ? f.path : "",
+                    wins: [],
+                    glyph: String.fromCodePoint(fileGlyphs[f.kind] ?? 0xF0214),
+                    file: f.path,
+                    folder: f.kind === "folder",
+                    run: () => Quickshell.execDetached(["xdg-open", f.path])
+                });
+            });
+            return items;
+        }
         const claimed = new Set();
 
         for (const entry of apps) {
@@ -271,7 +306,7 @@ PanelWindow {
             }
             const score = q === "" ? 1 : Math.max(match(q, action.name), 0.6 * match(q, action.keywords));
             if (score >= 25 || q === "")
-                items.push({ entry: null, name: action.name, detail: detail, wins: [], glyph: action.glyph, run: action.run, fill: action.fill, hint: action.others ? "enter  close them" : "", rank: score });
+                items.push({ entry: null, name: action.name, detail: detail, wins: [], glyph: action.glyph, run: action.run, fill: action.fill, hint: action.hint ?? (action.others ? "enter  close them" : ""), rank: score });
         }
 
         // The shows and films of the Plex server: only when something is
@@ -297,29 +332,6 @@ PanelWindow {
                     rank: score - 1 + Math.min(0.9, m.seen / 1e10)
                 });
             }
-        }
-
-        // Folders and files, as files.py ranked them. Until it answers for
-        // what is typed now, the last answer's ones that still fit stay.
-        const words = q.split(/\s+/);
-        if (words[0].length >= 2 && !going && !q.startsWith("=")) {
-            files.filter(f => f.name.toLowerCase().includes(words[0]) && words.every(w => f.path.toLowerCase().includes(w))).forEach((f, i) => {
-                const folder = f.kind === "folder";
-                items.push({
-                    entry: null,
-                    name: f.name,
-                    detail: f.where,
-                    summary: f.where + "/" + f.name + "\nchanged " + f.changed,
-                    picture: f.kind === "picture" ? f.path : "",
-                    wins: [],
-                    glyph: String.fromCodePoint(fileGlyphs[f.kind] ?? 0xF0214),
-                    file: f.path,
-                    folder: folder,
-                    run: () => Quickshell.execDetached(["xdg-open", f.path]),
-                    // a name that is what was typed sits among the apps; the rest come after them
-                    rank: f.score * 0.5 - i * 0.01
-                });
-            });
         }
 
         items.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
@@ -542,7 +554,7 @@ PanelWindow {
     Timer {
         id: seek
         interval: 120
-        onTriggered: finder.exec([Quickshell.shellPath("files.py"), "find"].concat(root.query.trim().split(/\s+/)))
+        onTriggered: finder.exec([Quickshell.shellPath("files.py"), "find"].concat((root.seeking ?? "").split(" ")))
     }
 
     Process {
@@ -552,7 +564,7 @@ PanelWindow {
                 try {
                     const answer = JSON.parse(text);
                     // (an answer to something typed a while ago is of no use)
-                    if (answer.query.toLowerCase() === root.query.trim().toLowerCase().split(/\s+/).join(" "))
+                    if (answer.query.toLowerCase() === root.seeking)
                         root.files = answer.items;
                 } catch (e) {}
             }
@@ -869,7 +881,7 @@ PanelWindow {
         Text {
             visible: root.open && root.results.length === 0
             anchors.centerIn: list
-            text: "nothing matches"
+            text: root.seeking === null ? "nothing matches" : root.seeking.length < 2 ? "type the name of a file or folder" : "no file or folder by that name"
             color: Theme.dim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2

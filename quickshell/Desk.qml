@@ -44,8 +44,10 @@ Singleton {
     // windows in most-recently-used order: tracked from focus changes, with
     // Hyprland's own focus history for windows not focused since startup
     property var mru: []
+    // Only the ones on a workspace: Hyprland also tells of X11 windows that
+    // are never shown (Steam and Wine keep dozens), which are no one's to pick.
     readonly property var windows: {
-        const all = Hyprland.toplevels.values;
+        const all = Hyprland.toplevels.values.filter(t => t.workspace);
         const known = mru.filter(t => all.includes(t));
         const rest = all.filter(t => !known.includes(t));
         rest.sort((a, b) => (a.lastIpcObject.focusHistoryID ?? 999) - (b.lastIpcObject.focusHistoryID ?? 999));
